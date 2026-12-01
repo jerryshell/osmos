@@ -187,6 +187,19 @@ button.primary:hover {
   background: #8bffdf;
 }
 
+#loading {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  margin: 0;
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--muted);
+  pointer-events: none;
+}
+
 #hint {
   position: fixed;
   left: 22px;

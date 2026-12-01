@@ -39,9 +39,9 @@ CHROME_PATH=/usr/bin/google-chrome VERIFY_INTERACTIONS=1 npm run verify:ui
 ## 体积
 
 - wasm 54.11 KB，gzip 20.97 KB。
-- 入口 JavaScript 37.02 KB，gzip 14.16 KB。
-- 全部 JavaScript 561.24 KB，gzip 167.78 KB。PixiJS 占大部分。
-- CSS 4.17 KB，gzip 1.46 KB。
+- 入口 JavaScript 39.47 KB，gzip 14.90 KB。
+- 全部 JavaScript 563.69 KB，gzip 168.52 KB。PixiJS 占大部分。
+- CSS 4.47 KB，gzip 1.52 KB。
 - `dist/` 共 668 KB。
 
 ## 语言

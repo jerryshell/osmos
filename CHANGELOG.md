@@ -9,6 +9,7 @@
 - 能量、耗散和场总量守恒，测试覆盖守恒、数量上限、确定性和分裂。
 - 渲染换成 PixiJS 和 WebGL：能量场纹理、发光质体、选中描边。
 - 界面换成数量、出生、死亡、步数、平均能量和种子，保留暂停、速度、重置和中英切换。
+- 界面拆成 `Hud`、`Inspector`、`Controls`、`ErrorCard` 组件，引擎和帧循环收进 `createEcology` 自定义 primitive。
 - 支持 URL 参数 `seed`、`lang` 和 `warmup`。
 - wasm 从 102.09 KB 降到 54.11 KB。
 - Rust 测试 17 个通过。TypeScript 和 Oxlint 通过。

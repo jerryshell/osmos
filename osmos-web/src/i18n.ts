@@ -31,6 +31,7 @@ const en = {
   cellThrust: "THRUST",
   cellIntake: "INTAKE",
   hint: "Click a cell to inspect it",
+  loading: "Starting ecology",
   caption:
     "Each cell runs a random recurrent network. Energy, mutation and death decide what survives. No training signal.",
   errorTitle: "Simulation failed to load",
@@ -73,6 +74,7 @@ const zh: Record<MessageKey, string> = {
   cellThrust: "推力",
   cellIntake: "摄取",
   hint: "点击质体查看详情",
+  loading: "正在启动生态",
   caption: "每个质体运行一个随机循环网络。能量、变异和死亡决定谁留下。没有训练信号。",
   errorTitle: "模拟加载失败",
   errorMessage: "模拟引擎未能加载。",

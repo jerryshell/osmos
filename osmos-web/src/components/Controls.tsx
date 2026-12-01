@@ -1,0 +1,54 @@
+import { For } from "solid-js";
+import type { Accessor } from "solid-js";
+import type { MessageKey } from "../i18n";
+
+const SPEEDS = [1, 2, 4] as const;
+
+type Props = {
+  paused: Accessor<boolean>;
+  speed: Accessor<number>;
+  locale: Accessor<string>;
+  t: (key: MessageKey) => string;
+  onTogglePause: () => void;
+  onSpeed: (value: number) => void;
+  onReset: () => void;
+  onToggleLocale: () => void;
+};
+
+export const Controls = (props: Props) => (
+  <footer id="controls">
+    <button
+      type="button"
+      class="primary"
+      aria-pressed={props.paused()}
+      onClick={props.onTogglePause}
+    >
+      {props.paused() ? props.t("resume") : props.t("pause")}
+    </button>
+    <div class="speeds" role="group" aria-label={props.t("speedGroup")}>
+      <For each={SPEEDS}>
+        {(value) => (
+          <button
+            type="button"
+            aria-pressed={props.speed() === value}
+            onClick={() => props.onSpeed(value)}
+          >
+            {value}×
+          </button>
+        )}
+      </For>
+    </div>
+    <button type="button" onClick={props.onReset}>
+      {props.t("reset")}
+    </button>
+    <button
+      type="button"
+      aria-label={
+        props.locale() === "zh" ? props.t("switchToEnglish") : props.t("switchToChinese")
+      }
+      onClick={props.onToggleLocale}
+    >
+      {props.locale() === "zh" ? props.t("languageEnglish") : props.t("languageChinese")}
+    </button>
+  </footer>
+);

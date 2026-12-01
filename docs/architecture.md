@@ -98,6 +98,16 @@ App -> Engine -> World -> Snapshot -> wasm -> PixiJS -> WebGL
 - 场值按 `pow(energy / cap, 1.5) * 255` 映射，压低常见值，只让高能区域发亮。
 - `stats` 返回步数、数量、出生、死亡、场能量、质体能量、平均能量和平均年龄。
 
+## 界面状态
+
+- 组件只运行一次，更新由信号驱动。
+- `App` 持有语言、暂停、速度和种子四个信号。
+- `createEcology` 是自定义 primitive，封装引擎、渲染器、帧循环、选择和检查数据。
+- 它在组件所有者内启动，清理函数随所有者释放。
+- 统计和检查数据每 8 帧批量写入，使用 `batch` 合并。
+- `Hud`、`Inspector`、`Controls`、`ErrorCard` 是独立组件，只读取自己需要的访问器。
+- 指针事件和键盘事件绑定在 JSX 或 `onMount` 中，随组件清理。
+
 ## 渲染
 
 - PixiJS `Application` 使用 WebGL，`resizeTo` 绑定舞台。
