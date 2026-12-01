@@ -162,6 +162,7 @@ button {
   font: inherit;
   font-size: 12px;
   letter-spacing: 0.08em;
+  white-space: nowrap;
   cursor: pointer;
   transition: background 140ms ease, color 140ms ease, border-color 140ms ease;
 }
@@ -301,6 +302,17 @@ button.primary:hover {
 }
 
 @media (max-width: 720px) {
+  #app::before {
+    background: linear-gradient(
+      to bottom,
+      rgba(3, 7, 10, 0.94) 0%,
+      rgba(3, 7, 10, 0.72) 16%,
+      rgba(3, 7, 10, 0) 30%,
+      rgba(3, 7, 10, 0) 74%,
+      rgba(3, 7, 10, 0.6) 100%
+    );
+  }
+
   #hud {
     flex-direction: column;
     gap: 10px;

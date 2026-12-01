@@ -106,7 +106,11 @@ export class EcologyView {
 
   private layout(): void {
     const screen = this.app.renderer.screen;
-    const size = Math.min(screen.width, screen.height) * 0.96;
+    // 竖屏手机用高度铺满，横向裁切；桌面保持完整方形。
+    const portrait = screen.height > screen.width * 1.1;
+    const size = portrait
+      ? screen.height
+      : Math.min(screen.width, screen.height) * 0.96;
     this.scale = size;
     this.offsetX = (screen.width - size) / 2;
     this.offsetY = (screen.height - size) / 2;
