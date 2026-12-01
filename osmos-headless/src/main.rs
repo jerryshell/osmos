@@ -30,18 +30,21 @@ fn main() {
     };
 
     let mut world = World::new(config);
-    println!("tick,population,births,deaths,mean_energy,mean_age,field_energy,particle_energy");
+    println!(
+        "tick,population,births,deaths,bonds,mean_energy,mean_age,field_energy,particle_energy"
+    );
 
     let mut next_report = 0;
     while world.tick() < ticks {
         if world.tick() >= next_report {
             let stats = world.stats();
             println!(
-                "{},{},{},{},{:.4},{:.1},{:.1},{:.1}",
+                "{},{},{},{},{},{:.4},{:.1},{:.1},{:.1}",
                 stats.tick,
                 stats.population,
                 stats.births,
                 stats.deaths,
+                stats.bonds,
                 stats.mean_energy,
                 stats.mean_age,
                 stats.field_energy,

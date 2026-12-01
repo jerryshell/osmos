@@ -74,6 +74,23 @@ impl Engine {
         count
     }
 
+    /// 把结合关系写入调用方提供的数组，返回数量。必须在 `copy_particles` 之后调用。
+    pub fn copy_bonds(&mut self, a: &mut [u32], b: &mut [u32]) -> usize {
+        if self.snapshot.tick != self.world.tick() {
+            self.world.snapshot_into(&mut self.snapshot);
+        }
+        let count = self
+            .snapshot
+            .bond_a
+            .len()
+            .min(self.snapshot.bond_b.len())
+            .min(a.len())
+            .min(b.len());
+        a[..count].copy_from_slice(&self.snapshot.bond_a[..count]);
+        b[..count].copy_from_slice(&self.snapshot.bond_b[..count]);
+        count
+    }
+
     /// 把能量场写入调用方提供的数组，返回写入的单元数。
     pub fn copy_field(&mut self, out: &mut [u8]) -> usize {
         self.world.snapshot_into(&mut self.snapshot);
@@ -111,6 +128,7 @@ impl Engine {
         );
         set(&object, "meanAge", JsValue::from_f64(stats.mean_age as f64));
         set(&object, "maxAge", JsValue::from_f64(stats.max_age as f64));
+        set(&object, "bonds", JsValue::from_f64(stats.bonds as f64));
         object.into()
     }
 
@@ -137,6 +155,7 @@ impl Engine {
         set(&object, "split", JsValue::from_f64(detail.split as f64));
         set(&object, "thrust", JsValue::from_f64(detail.thrust as f64));
         set(&object, "gate", JsValue::from_f64(detail.gate as f64));
+        set(&object, "bonds", JsValue::from_f64(detail.bonds as f64));
         set(&object, "x", JsValue::from_f64(detail.position.x as f64));
         set(&object, "y", JsValue::from_f64(detail.position.y as f64));
         set(&object, "vx", JsValue::from_f64(detail.velocity.x as f64));

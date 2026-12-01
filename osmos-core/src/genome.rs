@@ -1,11 +1,11 @@
 use crate::rng::Rng;
 
 /// 感知输入数量。
-pub const INPUTS: usize = 16;
+pub const INPUTS: usize = 18;
 /// 循环层单元数量。
 pub const HIDDEN: usize = 12;
 /// 动作输出数量。
-pub const OUTPUTS: usize = 3;
+pub const OUTPUTS: usize = 6;
 /// 全部权重数量。
 pub const PARAMS: usize = INPUTS * HIDDEN + HIDDEN * HIDDEN + HIDDEN + OUTPUTS * HIDDEN + OUTPUTS;
 
@@ -146,7 +146,7 @@ mod tests {
 
     #[test]
     fn layout_is_contiguous() {
-        assert_eq!(PARAMS, 16 * 12 + 12 * 12 + 12 + 3 * 12 + 3);
+        assert_eq!(PARAMS, 18 * 12 + 12 * 12 + 12 + 6 * 12 + 6);
     }
 
     #[test]

@@ -35,6 +35,7 @@ export const Inspector = (props: Props) => (
       <Field label={props.t("cellSplit")} value={props.format(props.detail().split, 2)} />
       <Field label={props.t("cellThrust")} value={props.format(props.detail().thrust, 2)} />
       <Field label={props.t("cellIntake")} value={props.format(props.detail().gate, 2)} />
+      <Field label={props.t("cellBonds")} value={props.format(props.detail().bonds)} />
     </dl>
   </aside>
 );

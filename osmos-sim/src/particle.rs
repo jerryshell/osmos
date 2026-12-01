@@ -1,6 +1,9 @@
 use osmos_core::{Vec2, HIDDEN};
 
-/// 一个质体：位置、能量、基因组和一个循环网络状态。
+/// 每个质体最多同时持有的结合数量。
+pub const MAX_BONDS: usize = 3;
+
+/// 一个质体：位置、能量、基因组、循环网络状态和结合关系。
 #[derive(Clone, Debug)]
 pub struct Particle {
     pub id: u32,
@@ -13,5 +16,10 @@ pub struct Particle {
     pub state: [f32; HIDDEN],
     pub thrust: Vec2,
     pub gate: f32,
+    /// 已结合的邻居下标。
+    pub bonds: [u32; MAX_BONDS],
+    pub bond_count: u8,
+    /// 动作冷却，避免每步重复结合或攻击。
+    pub cooldown: u8,
     pub alive: bool,
 }

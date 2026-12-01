@@ -13,9 +13,9 @@ npm run build:all
 
 当前结果。
 
-- Rust 测试 17 个通过。core 9 个，sim 8 个。
+- Rust 测试 19 个通过。core 9 个，sim 10 个。
 - 格式检查、Clippy、TypeScript 和 Oxlint 通过。
-- 测试覆盖：能量守恒、数量上限、确定性、分裂、扩散守恒、环形索引和基因组变异。
+- 测试覆盖：能量守恒、数量上限、确定性、分裂、结合对称性、扩散守恒、环形索引和基因组变异。
 
 ## 浏览器
 
@@ -32,17 +32,17 @@ CHROME_PATH=/usr/bin/google-chrome VERIFY_INTERACTIONS=1 npm run verify:ui
 
 ## 性能
 
-- 仿真步进在无头 Chromium 中为 1.18 ms 每步（500 个质体）和 2.4 ms 每步（1400 个质体）。
+- 仿真步进在无头 Chrome 中为 2.64 ms 每步（1400 个质体）。
 - 一帧最多推进 4 步，因此 4× 速度大约需要 10 ms 仿真时间。
 - 渲染开销由 PixiJS 和 WebGL 决定，未在真实 GPU 上测量。
 
 ## 体积
 
-- wasm 54.06 KB，gzip 22.39 KB。
-- 入口 JavaScript 62.85 KB，gzip 24.43 KB。Solid 2 运行时比 1.x 大。
-- 全部 JavaScript 587.57 KB，gzip 179.73 KB。PixiJS 和 Solid 2 占大部分。
-- CSS 4.47 KB，gzip 1.52 KB。
-- `dist/` 共 696 KB。
+- wasm 64.02 KB，gzip 25.78 KB。
+- 入口 JavaScript 64.31 KB，gzip 24.93 KB。Solid 2 运行时比 1.x 大。
+- 全部 JavaScript 589.02 KB，gzip 180.22 KB。PixiJS 和 Solid 2 占大部分。
+- CSS 4.49 KB，gzip 1.52 KB。
+- `dist/` 共 704 KB。
 
 ## 语言
 

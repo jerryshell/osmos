@@ -8,6 +8,9 @@ export type Snapshot = {
   energy: Float32Array;
   size: Float32Array;
   hue: Float32Array;
+  bondCount: number;
+  bondA: Uint32Array;
+  bondB: Uint32Array;
 };
 
 /** 256 级能量场调色板，从近黑到冷白。 */
@@ -35,6 +38,7 @@ export class EcologyView {
   private fieldContext: CanvasRenderingContext2D;
   private fieldImage: ImageData;
   private particleLayer: Container;
+  private bondLayer: Graphics;
   private sprites: Sprite[] = [];
   private glowTexture: Texture;
   private ring: Graphics;
@@ -63,14 +67,15 @@ export class EcologyView {
     this.fieldTexture = Texture.from(canvas);
     this.fieldTexture.source.scaleMode = "linear";
     this.fieldSprite = new Sprite(this.fieldTexture);
-    this.fieldSprite.alpha = 0.9;
+    this.fieldSprite.alpha = 0.78;
 
     this.particleLayer = new Container();
     this.particleLayer.blendMode = "add";
+    this.bondLayer = new Graphics();
     this.ring = new Graphics();
     this.ring.visible = false;
 
-    app.stage.addChild(this.fieldSprite, this.particleLayer, this.ring);
+    app.stage.addChild(this.fieldSprite, this.particleLayer, this.bondLayer, this.ring);
     this.layout();
   }
 
@@ -96,6 +101,7 @@ export class EcologyView {
   update(field: Uint8Array, snapshot: Snapshot): void {
     this.layout();
     this.updateField(field);
+    this.updateBonds(snapshot);
     this.updateParticles(snapshot);
   }
 
@@ -124,6 +130,23 @@ export class EcologyView {
     }
     this.fieldContext.putImageData(this.fieldImage, 0, 0);
     this.fieldTexture.source.update();
+  }
+
+  private updateBonds(snapshot: Snapshot): void {
+    const { bondCount, bondA, bondB, xs, ys } = snapshot;
+    this.bondLayer.clear();
+    if (bondCount === 0) return;
+    for (let index = 0; index < bondCount; index += 1) {
+      const a = bondA[index];
+      const b = bondB[index];
+      const ax = this.offsetX + xs[a] * this.scale;
+      const ay = this.offsetY + ys[a] * this.scale;
+      const dx = wrap(xs[b] - xs[a]) * this.scale;
+      const dy = wrap(ys[b] - ys[a]) * this.scale;
+      this.bondLayer.moveTo(ax, ay);
+      this.bondLayer.lineTo(ax + dx, ay + dy);
+    }
+    this.bondLayer.stroke({ width: 1.3, color: 0x9bfbe0, alpha: 0.3 });
   }
 
   private updateParticles(snapshot: Snapshot): void {
@@ -193,6 +216,12 @@ export class EcologyView {
     this.glowTexture.destroy(true);
     void this.host;
   }
+}
+
+function wrap(value: number): number {
+  if (value > 0.5) return value - 1;
+  if (value < -0.5) return value + 1;
+  return value;
 }
 
 function createGlowTexture(): Texture {

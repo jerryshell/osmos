@@ -5,13 +5,33 @@ use osmos_core::{wrap_position, Genome, Rng, Vec2, HIDDEN, INPUTS};
 use crate::config::SimConfig;
 use crate::density::DensityGrid;
 use crate::field::Field;
-use crate::particle::Particle;
+use crate::neighbors::Neighbors;
+use crate::particle::{Particle, MAX_BONDS};
 use crate::snapshot::{Snapshot, Stats};
 
 const DRAG: f32 = 0.92;
 const DIRECTION_OFFSET: f32 = 0.02;
 const CHILD_FRACTION: f32 = 0.45;
 const CHILD_OFFSET: f32 = 0.006;
+
+const BOND_RANGE: f32 = 0.02;
+const BOND_REST: f32 = 0.012;
+const BOND_LIMIT: f32 = 0.06;
+const BOND_STIFFNESS: f32 = 0.35;
+const BOND_COST: f32 = 0.0004;
+const BOND_ACTION_COST: f32 = 0.004;
+const BOND_COOLDOWN: u8 = 24;
+
+const SHARE_AMOUNT: f32 = 0.004;
+const SHARE_COST: f32 = 0.002;
+const SHARE_FLOOR: f32 = 0.8;
+
+const FIGHT_RANGE: f32 = 0.015;
+const FIGHT_STEAL: f32 = 0.01;
+const FIGHT_COST: f32 = 0.002;
+const FIGHT_COOLDOWN: u8 = 12;
+
+const ACTION_THRESHOLD: f32 = 0.35;
 
 /// 单体检查数据。
 #[derive(Clone, Copy, Debug)]
@@ -28,6 +48,7 @@ pub struct Inspect {
     pub split: f32,
     pub thrust: f32,
     pub gate: f32,
+    pub bonds: u8,
 }
 
 /// 连续生态世界。没有回合，没有适应度函数。
@@ -41,6 +62,8 @@ pub struct World {
     alive: usize,
     free: Vec<u32>,
     density: DensityGrid,
+    neighbors: Neighbors,
+    scratch: Vec<u32>,
     rng: Rng,
     births: u64,
     deaths: u64,
@@ -60,6 +83,8 @@ impl World {
             alive: 0,
             free: Vec::new(),
             density: DensityGrid::new(),
+            neighbors: Neighbors::new(),
+            scratch: Vec::new(),
             rng: Rng::new(config.seed),
             births: 0,
             deaths: 0,
@@ -133,6 +158,12 @@ impl World {
             max_age = max_age.max(particle.age);
         }
         let population = self.alive.max(1) as f64;
+        let bonds: usize = self
+            .particles
+            .iter()
+            .filter(|particle| particle.alive)
+            .map(|particle| particle.bond_count as usize)
+            .sum();
         Stats {
             tick: self.tick,
             population: self.alive,
@@ -143,6 +174,7 @@ impl World {
             mean_energy: (particle_energy / population) as f32,
             mean_age: (age_sum / population) as f32,
             max_age,
+            bonds: bonds / 2,
             dissipated: self.dissipated,
         }
     }
@@ -150,9 +182,25 @@ impl World {
     pub fn snapshot_into(&self, out: &mut Snapshot) {
         out.clear(self.field.side());
         out.tick = self.tick;
-        for particle in &self.particles {
+        let mut index_of = vec![u32::MAX; self.particles.len()];
+        let mut alive_index = 0_u32;
+        for (slot, particle) in self.particles.iter().enumerate() {
+            if particle.alive {
+                index_of[slot] = alive_index;
+                alive_index += 1;
+            }
+        }
+        for (slot, particle) in self.particles.iter().enumerate() {
             if !particle.alive {
                 continue;
+            }
+            let count = particle.bond_count as usize;
+            for &partner in particle.bonds.iter().take(count) {
+                let other = partner as usize;
+                if other > slot && index_of[other] != u32::MAX {
+                    out.bond_a.push(index_of[slot]);
+                    out.bond_b.push(index_of[other]);
+                }
             }
             let genome = &self.genomes[particle.genome as usize];
             out.ids.push(particle.id);
@@ -193,6 +241,7 @@ impl World {
             split: genome.split,
             thrust: particle.thrust.length() / self.config.force,
             gate: particle.gate,
+            bonds: particle.bond_count,
         })
     }
 
@@ -202,6 +251,8 @@ impl World {
             .produce(self.config.production, self.config.field_cap);
         self.field.diffuse(self.config.diffusion);
         self.rebuild_density();
+        self.rebuild_neighbors();
+        self.apply_bonds();
 
         for slot in 0..self.particles.len() {
             if self.particles[slot].alive {
@@ -262,6 +313,9 @@ impl World {
             state: [0.0; HIDDEN],
             thrust: Vec2::ZERO,
             gate: 0.5,
+            bonds: [0; MAX_BONDS],
+            bond_count: 0,
+            cooldown: 0,
             alive: true,
         };
         self.next_id += 1;
@@ -304,6 +358,9 @@ impl World {
             state: [0.0; HIDDEN],
             thrust: Vec2::ZERO,
             gate: 0.5,
+            bonds: [0; MAX_BONDS],
+            bond_count: 0,
+            cooldown: 0,
             alive: true,
         };
         self.next_id += 1;
@@ -374,17 +431,226 @@ impl World {
         if energy > split && age >= config.reproduce_age {
             self.birth_requests.push(slot as u32);
         }
+
+        self.act(slot, &outputs);
+    }
+
+    /// 结合、分享和攻击。三者都消耗能量，转移保持守恒。
+    fn act(&mut self, slot: usize, outputs: &[f32; 6]) {
+        let cooldown = self.particles[slot].cooldown;
+        if cooldown > 0 {
+            self.particles[slot].cooldown = cooldown - 1;
+        }
+
+        if outputs[4] > ACTION_THRESHOLD {
+            self.share(slot);
+        }
+
+        if cooldown == 0 && outputs[3] > ACTION_THRESHOLD {
+            let bonds = self.particles[slot].bond_count;
+            if bonds < MAX_BONDS as u8 && self.try_bond(slot) {
+                self.particles[slot].cooldown = BOND_COOLDOWN;
+                return;
+            }
+        }
+
+        if cooldown == 0 && outputs[5] > ACTION_THRESHOLD && self.fight(slot) {
+            self.particles[slot].cooldown = FIGHT_COOLDOWN;
+        }
+    }
+
+    fn try_bond(&mut self, slot: usize) -> bool {
+        let position = self.particles[slot].position;
+        let mut found = std::mem::take(&mut self.scratch);
+        self.neighbors.query(position, &mut found);
+
+        let mut best: Option<usize> = None;
+        let mut best_distance = BOND_RANGE * BOND_RANGE;
+        for &index in &found {
+            let index = index as usize;
+            if index == slot || !self.particles[index].alive {
+                continue;
+            }
+            if self.particles[index].bond_count >= MAX_BONDS as u8 {
+                continue;
+            }
+            if self.bonded(slot, index) {
+                continue;
+            }
+            let delta = osmos_core::wrap_delta(Vec2::new(
+                self.particles[index].position.x - position.x,
+                self.particles[index].position.y - position.y,
+            ));
+            let distance = delta.length_squared();
+            if distance < best_distance {
+                best_distance = distance;
+                best = Some(index);
+            }
+        }
+        self.scratch = found;
+
+        let Some(other) = best else {
+            return false;
+        };
+        self.add_bond(slot, other);
+        let charge = BOND_ACTION_COST.min(self.particles[slot].energy);
+        self.particles[slot].energy -= charge;
+        self.dissipated += charge as f64;
+        true
+    }
+
+    /// 把能量平分给已结合的邻居。
+    fn share(&mut self, slot: usize) {
+        let bonds = self.particles[slot].bond_count as usize;
+        if bonds == 0 {
+            return;
+        }
+        let partners = self.particles[slot].bonds;
+        for &partner in partners.iter().take(bonds) {
+            let partner = partner as usize;
+            if !self.particles[partner].alive {
+                continue;
+            }
+            let available = self.particles[slot].energy - SHARE_FLOOR;
+            if available <= SHARE_AMOUNT {
+                return;
+            }
+            self.particles[slot].energy -= SHARE_AMOUNT;
+            self.particles[partner].energy += SHARE_AMOUNT;
+            self.dissipated += SHARE_COST as f64;
+            self.particles[slot].energy = (self.particles[slot].energy - SHARE_COST).max(0.0);
+        }
+    }
+
+    /// 攻击最近的质体，偷取能量。返回是否找到目标。
+    fn fight(&mut self, slot: usize) -> bool {
+        let position = self.particles[slot].position;
+        let mut found = std::mem::take(&mut self.scratch);
+        self.neighbors.query(position, &mut found);
+
+        let mut best: Option<usize> = None;
+        let mut best_distance = FIGHT_RANGE * FIGHT_RANGE;
+        for &index in &found {
+            let index = index as usize;
+            if index == slot || !self.particles[index].alive {
+                continue;
+            }
+            let delta = osmos_core::wrap_delta(Vec2::new(
+                self.particles[index].position.x - position.x,
+                self.particles[index].position.y - position.y,
+            ));
+            let distance = delta.length_squared();
+            if distance < best_distance {
+                best_distance = distance;
+                best = Some(index);
+            }
+        }
+        self.scratch = found;
+
+        let Some(target) = best else {
+            return false;
+        };
+        let stolen = FIGHT_STEAL.min(self.particles[target].energy);
+        self.particles[target].energy -= stolen;
+        self.particles[slot].energy += stolen * 0.85;
+        self.dissipated += stolen as f64 * 0.15 + FIGHT_COST as f64;
+        self.particles[slot].energy = (self.particles[slot].energy - FIGHT_COST).max(0.0);
+        true
+    }
+
+    fn bonded(&self, a: usize, b: usize) -> bool {
+        let particle = &self.particles[a];
+        particle.bonds[..particle.bond_count as usize].contains(&(b as u32))
+    }
+
+    fn add_bond(&mut self, a: usize, b: usize) {
+        let count_a = self.particles[a].bond_count as usize;
+        let count_b = self.particles[b].bond_count as usize;
+        if count_a >= MAX_BONDS || count_b >= MAX_BONDS {
+            return;
+        }
+        self.particles[a].bonds[count_a] = b as u32;
+        self.particles[a].bond_count += 1;
+        self.particles[b].bonds[count_b] = a as u32;
+        self.particles[b].bond_count += 1;
+    }
+
+    fn break_bond(&mut self, a: usize, b: usize) {
+        remove_bond(&mut self.particles[a], b as u32);
+        remove_bond(&mut self.particles[b], a as u32);
+    }
+
+    /// 弹簧力把结合的质体拉在一起，并检查断开条件。
+    fn apply_bonds(&mut self) {
+        let mut broken: Vec<(usize, usize)> = Vec::new();
+        for a in 0..self.particles.len() {
+            if !self.particles[a].alive {
+                continue;
+            }
+            let count = self.particles[a].bond_count as usize;
+            let partners = self.particles[a].bonds;
+            for &partner in partners.iter().take(count) {
+                let b = partner as usize;
+                if b <= a {
+                    continue;
+                }
+                if !self.particles[b].alive {
+                    broken.push((a, b));
+                    continue;
+                }
+                let delta = osmos_core::wrap_delta(Vec2::new(
+                    self.particles[b].position.x - self.particles[a].position.x,
+                    self.particles[b].position.y - self.particles[a].position.y,
+                ));
+                let distance = delta.length();
+                if distance > BOND_LIMIT {
+                    broken.push((a, b));
+                    continue;
+                }
+                let pull = (distance - BOND_REST) * BOND_STIFFNESS;
+                let direction = delta.normalize_or_zero();
+                self.particles[a].velocity += direction * pull;
+                self.particles[b].velocity -= direction * pull;
+                for index in [a, b] {
+                    let charge = BOND_COST.min(self.particles[index].energy);
+                    self.particles[index].energy -= charge;
+                    self.dissipated += charge as f64;
+                }
+            }
+        }
+        for (a, b) in broken {
+            self.break_bond(a, b);
+        }
+    }
+
+    fn rebuild_neighbors(&mut self) {
+        self.neighbors.clear();
+        for (index, particle) in self.particles.iter().enumerate() {
+            if particle.alive {
+                self.neighbors.insert(index, particle.position);
+            }
+        }
     }
 
     fn kill(&mut self, slot: usize) {
-        let (position, remaining, genome) = {
+        let (position, remaining, genome, bonds, bond_count) = {
             let particle = &mut self.particles[slot];
             if !particle.alive {
                 return;
             }
             particle.alive = false;
-            (particle.position, particle.energy.max(0.0), particle.genome)
+            (
+                particle.position,
+                particle.energy.max(0.0),
+                particle.genome,
+                particle.bonds,
+                particle.bond_count,
+            )
         };
+        for &partner in bonds.iter().take(bond_count as usize) {
+            remove_bond(&mut self.particles[partner as usize], slot as u32);
+        }
+        self.particles[slot].bond_count = 0;
         self.field.deposit(position, remaining);
         self.free.push(slot as u32);
         self.free_genomes.push(genome);
@@ -438,6 +704,30 @@ impl World {
         inputs[13] = velocity.y / config.max_speed;
         inputs[14] = (east - west).clamp(-1.0, 1.0);
         inputs[15] = (north - south).clamp(-1.0, 1.0);
+
+        let bond_count = self.particles[slot].bond_count as usize;
+        inputs[16] = bond_count as f32 / MAX_BONDS as f32;
+        inputs[17] = if bond_count == 0 {
+            0.0
+        } else {
+            let partners = self.particles[slot].bonds;
+            let mut total = 0.0;
+            for &partner in partners.iter().take(bond_count) {
+                total += self.particles[partner as usize].energy;
+            }
+            ((total / bond_count as f32) - energy).clamp(-4.0, 4.0) / 4.0
+        };
+    }
+}
+
+fn remove_bond(particle: &mut Particle, partner: u32) {
+    let count = particle.bond_count as usize;
+    if let Some(position) = particle.bonds[..count]
+        .iter()
+        .position(|&value| value == partner)
+    {
+        particle.bonds[position] = particle.bonds[count - 1];
+        particle.bond_count -= 1;
     }
 }
 
@@ -496,6 +786,27 @@ mod tests {
         assert_eq!(first.energy, second.energy);
         assert_eq!(first.xs, second.xs);
         assert_eq!(first.field, second.field);
+        assert_eq!(first.bond_a, second.bond_a);
+        assert_eq!(first.bond_b, second.bond_b);
+    }
+
+    #[test]
+    fn bonds_are_symmetric_and_break() {
+        let mut world = World::new(test_config());
+        world.add_bond(0, 1);
+        assert_eq!(world.particles[0].bond_count, 1);
+        assert!(world.bonded(0, 1));
+        assert!(world.bonded(1, 0));
+
+        let mut snapshot = Snapshot::new(world.field_side());
+        world.snapshot_into(&mut snapshot);
+        assert_eq!(snapshot.bond_a.len(), 1);
+        assert_eq!(snapshot.bond_b.len(), 1);
+        assert_eq!(snapshot.stats.bonds, 1);
+
+        world.break_bond(0, 1);
+        assert_eq!(world.particles[0].bond_count, 0);
+        assert_eq!(world.particles[1].bond_count, 0);
     }
 
     #[test]
