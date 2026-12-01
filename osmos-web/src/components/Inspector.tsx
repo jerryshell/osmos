@@ -22,12 +22,7 @@ export const Inspector = (props: Props) => (
       <span>
         {props.t("inspector")} #{props.format(props.detail().id)}
       </span>
-      <button
-        type="button"
-        class="icon"
-        aria-label={props.t("close")}
-        onClick={props.onClose}
-      >
+      <button type="button" class="icon" aria-label={props.t("close")} onClick={props.onClose}>
         ×
       </button>
     </header>
@@ -35,19 +30,10 @@ export const Inspector = (props: Props) => (
       <Field label={props.t("cellEnergy")} value={props.format(props.detail().energy, 2)} />
       <Field label={props.t("cellAge")} value={props.format(props.detail().age)} />
       <Field label={props.t("cellHue")} value={`${props.format(props.detail().hue * 360)}°`} />
-      <Field
-        label={props.t("cellMetabolism")}
-        value={props.format(props.detail().metabolism, 2)}
-      />
-      <Field
-        label={props.t("cellMutation")}
-        value={props.format(props.detail().mutation, 3)}
-      />
+      <Field label={props.t("cellMetabolism")} value={props.format(props.detail().metabolism, 2)} />
+      <Field label={props.t("cellMutation")} value={props.format(props.detail().mutation, 3)} />
       <Field label={props.t("cellSplit")} value={props.format(props.detail().split, 2)} />
-      <Field
-        label={props.t("cellThrust")}
-        value={props.format(props.detail().thrust, 2)}
-      />
+      <Field label={props.t("cellThrust")} value={props.format(props.detail().thrust, 2)} />
       <Field label={props.t("cellIntake")} value={props.format(props.detail().gate, 2)} />
     </dl>
   </aside>

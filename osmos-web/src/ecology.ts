@@ -32,7 +32,7 @@ export type Detail = {
   vy: number;
 };
 
-export type Ecology = {
+type Ecology = {
   stats: Accessor<Stats>;
   detail: Accessor<Detail | null>;
   selected: Accessor<number | null>;
@@ -44,15 +44,28 @@ export type Ecology = {
   reset: () => void;
 };
 
+type Options = {
+  seed: Accessor<number>;
+  paused: Accessor<boolean>;
+  speed: Accessor<number>;
+};
+
+type Buffers = {
+  count: number;
+  ids: Uint32Array;
+  xs: Float32Array;
+  ys: Float32Array;
+  energy: Float32Array;
+  size: Float32Array;
+  hue: Float32Array;
+  ages: Float32Array;
+  field: Uint8Array;
+};
+
 const STATS_EVERY = 8;
 const PICK_RADIUS = 0.03;
 const WARMUP_CHUNK = 120;
-
-const readWarmup = (): number => {
-  const value = new URLSearchParams(window.location.search).get("warmup");
-  const parsed = value ? Number.parseInt(value, 10) : 0;
-  return Number.isFinite(parsed) ? Math.min(Math.max(parsed, 0), 200_000) : 0;
-};
+const MAX_WARMUP = 200_000;
 
 const emptyStats = (): Stats => ({
   tick: 0,
@@ -63,8 +76,15 @@ const emptyStats = (): Stats => ({
   particleEnergy: 0,
   meanEnergy: 0,
   meanAge: 0,
-  maxAge: 0
+  maxAge: 0,
 });
+
+const readWarmup = (): number => {
+  const value = new URLSearchParams(window.location.search).get("warmup");
+  const parsed = value ? Number.parseInt(value, 10) : 0;
+  if (!Number.isFinite(parsed)) return 0;
+  return Math.min(Math.max(parsed, 0), MAX_WARMUP);
+};
 
 const wrap = (value: number): number => {
   if (value > 0.5) return value - 1;
@@ -72,10 +92,105 @@ const wrap = (value: number): number => {
   return value;
 };
 
-type Options = {
-  seed: Accessor<number>;
-  paused: Accessor<boolean>;
-  speed: Accessor<number>;
+const createBuffers = (sim: osmos.Engine): Buffers => {
+  const capacity = sim.capacity();
+  return {
+    count: 0,
+    ids: new Uint32Array(capacity),
+    xs: new Float32Array(capacity),
+    ys: new Float32Array(capacity),
+    energy: new Float32Array(capacity),
+    size: new Float32Array(capacity),
+    hue: new Float32Array(capacity),
+    ages: new Float32Array(capacity),
+    field: new Uint8Array(sim.field_side() * sim.field_side()),
+  };
+};
+
+const snapshotOf = (buffers: Buffers): Snapshot => ({
+  count: buffers.count,
+  ids: buffers.ids,
+  xs: buffers.xs,
+  ys: buffers.ys,
+  energy: buffers.energy,
+  size: buffers.size,
+  hue: buffers.hue,
+});
+
+const copyFrame = (sim: osmos.Engine, buffers: Buffers): void => {
+  buffers.count = sim.copy_particles(
+    buffers.ids,
+    buffers.xs,
+    buffers.ys,
+    buffers.energy,
+    buffers.size,
+    buffers.hue,
+    buffers.ages,
+  );
+  sim.copy_field(buffers.field);
+};
+
+const createPicker =
+  (view: EcologyView, buffers: Buffers) => (clientX: number, clientY: number) => {
+    const point = view.toWorld(clientX, clientY);
+    let best = -1;
+    let bestDistance = PICK_RADIUS * PICK_RADIUS;
+    for (let index = 0; index < buffers.count; index += 1) {
+      const dx = wrap(buffers.xs[index] - point.x);
+      const dy = wrap(buffers.ys[index] - point.y);
+      const distance = dx * dx + dy * dy;
+      if (distance < bestDistance) {
+        bestDistance = distance;
+        best = index;
+      }
+    }
+    return best >= 0 ? buffers.ids[best] : null;
+  };
+
+const createClock = (sim: osmos.Engine) => {
+  let stepMs = 0;
+  let stepCount = 0;
+  (window as unknown as Record<string, unknown>).__perf = () => ({
+    avgStepMs: stepCount > 0 ? stepMs / stepCount : 0,
+    tick: sim.stats().tick,
+  });
+  return (steps: number, run: () => void) => {
+    const started = performance.now();
+    run();
+    stepMs += performance.now() - started;
+    stepCount += steps;
+  };
+};
+
+const advance = (
+  sim: osmos.Engine,
+  options: Options,
+  clock: ReturnType<typeof createClock>,
+  state: { warmup: number },
+): void => {
+  if (state.warmup > 0) {
+    const chunk = Math.min(WARMUP_CHUNK, state.warmup);
+    clock(chunk, () => sim.step(chunk));
+    state.warmup -= chunk;
+    return;
+  }
+  if (options.paused()) return;
+  const speed = options.speed();
+  clock(speed, () => sim.step(speed));
+};
+
+const publish = (
+  sim: osmos.Engine,
+  id: number | null,
+  setStats: Setter<Stats>,
+  setDetail: Setter<Detail | null>,
+  setSelected: Setter<number | null>,
+): void => {
+  setStats(sim.stats() as Stats);
+  if (id === null) return;
+  const detail = sim.inspect(id) as Detail | null;
+  setDetail(detail);
+  if (detail === null) setSelected(null);
 };
 
 /**
@@ -91,22 +206,12 @@ export function createEcology(options: Options): Ecology {
 
   let engine: osmos.Engine | null = null;
   let view: EcologyView | null = null;
-  let count = 0;
-  let ids = new Uint32Array(0);
-  let xs = new Float32Array(0);
-  let ys = new Float32Array(0);
-  let energy = new Float32Array(0);
-  let size = new Float32Array(0);
-  let hue = new Float32Array(0);
-  let ages = new Float32Array(0);
   let picker: ((clientX: number, clientY: number) => number | null) | null = null;
-
-  const snapshot = (): Snapshot => ({ count, ids, xs, ys, energy, size, hue });
 
   const start = (canvas: HTMLCanvasElement, host: HTMLElement) => {
     let raf = 0;
-    let disposed = false;
     let frame = 0;
+    let disposed = false;
 
     const boot = async () => {
       try {
@@ -118,70 +223,20 @@ export function createEcology(options: Options): Ecology {
           return;
         }
 
-        const capacity = sim.capacity();
-        ids = new Uint32Array(capacity);
-        xs = new Float32Array(capacity);
-        ys = new Float32Array(capacity);
-        energy = new Float32Array(capacity);
-        size = new Float32Array(capacity);
-        hue = new Float32Array(capacity);
-        ages = new Float32Array(capacity);
-        const field = new Uint8Array(sim.field_side() * sim.field_side());
-
-        picker = (clientX, clientY) => {
-          const point = renderer.toWorld(clientX, clientY);
-          let best = -1;
-          let bestDistance = PICK_RADIUS * PICK_RADIUS;
-          for (let index = 0; index < count; index += 1) {
-            const dx = wrap(xs[index] - point.x);
-            const dy = wrap(ys[index] - point.y);
-            const distance = dx * dx + dy * dy;
-            if (distance < bestDistance) {
-              bestDistance = distance;
-              best = index;
-            }
-          }
-          return best >= 0 ? ids[best] : null;
-        };
-
-        let stepMs = 0;
-        let stepCount = 0;
-        let warmup = readWarmup();
-        (
-          window as unknown as Record<string, unknown>
-        ).__perf = () => ({
-          avgStepMs: stepCount > 0 ? stepMs / stepCount : 0,
-          tick: sim.stats().tick
-        });
+        const buffers = createBuffers(sim);
+        const clock = createClock(sim);
+        const state = { warmup: readWarmup() };
+        picker = createPicker(renderer, buffers);
 
         const loop = () => {
           raf = requestAnimationFrame(loop);
-          if (warmup > 0) {
-            const chunk = Math.min(WARMUP_CHUNK, warmup);
-            const started = performance.now();
-            sim.step(chunk);
-            stepMs += performance.now() - started;
-            stepCount += chunk;
-            warmup -= chunk;
-          } else if (!options.paused()) {
-            const started = performance.now();
-            sim.step(options.speed());
-            stepMs += performance.now() - started;
-            stepCount += options.speed();
-          }
-          count = sim.copy_particles(ids, xs, ys, energy, size, hue, ages);
-          sim.copy_field(field);
-          renderer.update(field, snapshot());
+          advance(sim, options, clock, state);
+          copyFrame(sim, buffers);
+          renderer.update(buffers.field, snapshotOf(buffers));
           const id = selected();
-          renderer.select(snapshot(), id);
+          renderer.select(snapshotOf(buffers), id);
           frame += 1;
-          if (frame % STATS_EVERY === 0) {
-            const next = sim.stats() as Stats;
-            const nextDetail = id === null ? null : (sim.inspect(id) as Detail | null);
-            setStats(next);
-            setDetail(nextDetail);
-            if (id !== null && nextDetail === null) setSelected(null);
-          }
+          if (frame % STATS_EVERY === 0) publish(sim, id, setStats, setDetail, setSelected);
         };
 
         engine = sim;

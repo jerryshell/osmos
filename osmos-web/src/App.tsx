@@ -3,6 +3,7 @@ import { Controls } from "./components/Controls";
 import { ErrorCard } from "./components/ErrorCard";
 import { Hud } from "./components/Hud";
 import { Inspector } from "./components/Inspector";
+import { Stage } from "./components/Stage";
 import { createEcology } from "./ecology";
 import {
   localeTag,
@@ -10,7 +11,7 @@ import {
   persistLocale,
   readLocale,
   type Locale,
-  type MessageKey
+  type MessageKey,
 } from "./i18n";
 
 const readSeed = (): number => {
@@ -34,7 +35,7 @@ const App = () => {
   const format = (value: number, digits = 0) =>
     value.toLocaleString(locale(), {
       maximumFractionDigits: digits,
-      minimumFractionDigits: digits
+      minimumFractionDigits: digits,
     });
 
   createEffect(
@@ -47,7 +48,7 @@ const App = () => {
       url.searchParams.set("lang", current);
       window.history.replaceState(null, "", url);
       persistLocale(current);
-    }
+    },
   );
 
   onSettled(() => {
@@ -76,33 +77,17 @@ const App = () => {
 
   return (
     <div id="app">
-      <div
-        id="stage"
-        ref={(element) => {
-          refs.host = element;
-        }}
-      >
-        <canvas
-          ref={(element) => {
-            refs.canvas = element;
-          }}
-          aria-label={t("canvasLabel")}
-          onPointerDown={(event) =>
-            ecology.select(ecology.pick(event.clientX, event.clientY))
-          }
-        />
-      </div>
+      <Stage
+        refs={refs}
+        label={t("canvasLabel")}
+        onPointerDown={(event) => ecology.select(ecology.pick(event.clientX, event.clientY))}
+      />
 
       <Hud stats={ecology.stats} seed={seed} t={t} format={format} />
 
       <Show when={ecology.detail()}>
         {(cell) => (
-          <Inspector
-            detail={cell}
-            t={t}
-            format={format}
-            onClose={() => ecology.select(null)}
-          />
+          <Inspector detail={cell} t={t} format={format} onClose={() => ecology.select(null)} />
         )}
       </Show>
 

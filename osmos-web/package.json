@@ -10,12 +10,21 @@
     "build:all": "npm run build:wasm && npm run build",
     "typecheck": "tsc --noEmit",
     "lint": "oxlint src vite.config.ts",
-    "check": "npm run typecheck && npm run lint",
-    "verify:ui": "node scripts/verify-ui.mjs"
+    "check": "npm run typecheck && npm run lint && npm run format:check",
+    "verify:ui": "node scripts/verify-ui.mjs",
+    "lint:fix": "oxlint --fix src scripts vite.config.ts",
+    "format": "oxfmt src scripts vite.config.ts tsconfig.json",
+    "format:check": "oxfmt --check src scripts vite.config.ts tsconfig.json",
+    "quality": "fallow",
+    "quality:dead": "fallow dead-code",
+    "quality:dupes": "fallow dupes",
+    "quality:health": "fallow health"
   },
   "devDependencies": {
     "@solidjs/vite-plugin": "^3.0.1",
     "agent-browser": "^0.45.0",
+    "fallow": "^3.51.0",
+    "oxfmt": "^0.81.0",
     "oxlint": "^1.96.0",
     "typescript": "^7.0.2",
     "vite": "^8.4.0"

@@ -1,0 +1,16 @@
+{
+  "$schema": "./node_modules/fallow/schema.json",
+  "ignoreDependencies": ["agent-browser", "oxfmt"],
+  "ignoreBinaries": ["wasm-pack"],
+  "duplicates": {
+    "minOccurrences": 2,
+    "threshold": 2
+  },
+  "health": {
+    "maxCyclomatic": 10,
+    "maxCognitive": 10,
+    "maxCrap": 40,
+    "maxUnitSize": 80
+  },
+  "rules": {}
+}

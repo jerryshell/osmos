@@ -38,7 +38,7 @@ const en = {
   errorMessage: "The simulation engine failed to load.",
   retry: "Retry",
   canvasLabel:
-    "Thousands of colored cells swim in an energy field. Each cell is controlled by its own recurrent neural network."
+    "Thousands of colored cells swim in an energy field. Each cell is controlled by its own recurrent neural network.",
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -79,24 +79,35 @@ const zh: Record<MessageKey, string> = {
   errorTitle: "模拟加载失败",
   errorMessage: "模拟引擎未能加载。",
   retry: "重试",
-  canvasLabel: "上千个彩色质体在能量场中游动。每个质体由自己的循环神经网络控制。"
+  canvasLabel: "上千个彩色质体在能量场中游动。每个质体由自己的循环神经网络控制。",
 };
 
 export const messages: Record<Locale, Record<MessageKey, string>> = { en, zh };
 
-export function readLocale(): Locale {
-  const value = new URLSearchParams(window.location.search).get("lang");
-  if (value?.toLowerCase().startsWith("zh")) return "zh";
-  if (value?.toLowerCase().startsWith("en")) return "en";
+const localeFrom = (value: string | null | undefined): Locale | null => {
+  const tag = value?.toLowerCase();
+  if (tag?.startsWith("zh")) return "zh";
+  if (tag?.startsWith("en")) return "en";
+  return null;
+};
 
+const queryLocale = (): Locale | null =>
+  localeFrom(new URLSearchParams(window.location.search).get("lang"));
+
+const storedLocale = (): Locale | null => {
   try {
     const stored = window.localStorage.getItem("osmos.locale");
-    if (stored === "zh" || stored === "en") return stored;
+    return stored === "zh" || stored === "en" ? stored : null;
   } catch {
     // 隐私模式或沙箱环境可能禁用存储。
+    return null;
   }
+};
 
-  return window.navigator.language?.toLowerCase().startsWith("zh") ? "zh" : "en";
+const browserLocale = (): Locale => localeFrom(window.navigator.language) ?? "en";
+
+export function readLocale(): Locale {
+  return queryLocale() ?? storedLocale() ?? browserLocale();
 }
 
 export function persistLocale(locale: Locale) {

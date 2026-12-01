@@ -53,6 +53,16 @@ npm run build:all
 
 `npm run check` 执行 TypeScript 类型检查和 Oxlint。`npm run build:all` 执行 `wasm-pack` 发布构建和 `wasm-opt`，然后由 Vite 生成 `dist/`。
 
+## 质量检查
+
+```bash
+cd osmos-web
+npm run check      # 类型、lint、格式
+npm run quality    # 死代码、重复、复杂度
+```
+
+`AGENTS.md` 记录完整门禁和工具用法，`docs/architecture.md` 说明仿真约定。
+
 ## 部署
 
 站点部署在 Vercel，不绑定自定义域名。构建配置在 `vercel.json`，构建脚本是 `scripts/vercel-build.sh`。

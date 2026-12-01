@@ -19,7 +19,7 @@ const PALETTE_STOPS: Array<[number, [number, number, number]]> = [
   [0.65, [12, 82, 76]],
   [0.85, [24, 128, 110]],
   [0.95, [52, 180, 146]],
-  [1.0, [110, 230, 190]]
+  [1.0, [110, 230, 190]],
 ];
 
 const PALETTE = buildPalette();
@@ -47,7 +47,7 @@ export class EcologyView {
     app: Application,
     host: HTMLElement,
     fieldSide: number,
-    glowTexture: Texture
+    glowTexture: Texture,
   ) {
     this.app = app;
     this.host = host;
@@ -77,7 +77,7 @@ export class EcologyView {
   static async create(
     canvas: HTMLCanvasElement,
     host: HTMLElement,
-    fieldSide: number
+    fieldSide: number,
   ): Promise<EcologyView> {
     const app = new Application();
     await app.init({
@@ -87,15 +87,10 @@ export class EcologyView {
       antialias: false,
       preference: "webgl",
       resolution: Math.min(window.devicePixelRatio || 1, 2),
-      autoDensity: true
+      autoDensity: true,
     });
     const glow = createGlowTexture();
     return new EcologyView(app, host, fieldSide, glow);
-  }
-
-  /** 世界坐标边长，单位像素。 */
-  get worldPixels(): number {
-    return this.scale;
   }
 
   update(field: Uint8Array, snapshot: Snapshot): void {
@@ -108,9 +103,7 @@ export class EcologyView {
     const screen = this.app.renderer.screen;
     // 竖屏手机用高度铺满，横向裁切；桌面保持完整方形。
     const portrait = screen.height > screen.width * 1.1;
-    const size = portrait
-      ? screen.height
-      : Math.min(screen.width, screen.height) * 0.96;
+    const size = portrait ? screen.height : Math.min(screen.width, screen.height) * 0.96;
     this.scale = size;
     this.offsetX = (screen.width - size) / 2;
     this.offsetY = (screen.height - size) / 2;
@@ -188,12 +181,10 @@ export class EcologyView {
     const radius = Math.max(4, snapshot.size[index] * this.scale * 2.4);
     this.ring.visible = true;
     this.ring.clear();
-    this.ring
-      .circle(0, 0, radius)
-      .stroke({ width: 1.5, color: 0x9ff7e0, alpha: 0.9 });
+    this.ring.circle(0, 0, radius).stroke({ width: 1.5, color: 0x9ff7e0, alpha: 0.9 });
     this.ring.position.set(
       this.offsetX + snapshot.xs[index] * this.scale,
-      this.offsetY + snapshot.ys[index] * this.scale
+      this.offsetY + snapshot.ys[index] * this.scale,
     );
   }
 
@@ -225,13 +216,10 @@ function createGlowTexture(): Texture {
 }
 
 function tintFor(hue: number, energy: number): number {
-  const hueIndex = Math.min(
-    TINT_HUES - 1,
-    Math.max(0, Math.floor(hue * TINT_HUES))
-  );
+  const hueIndex = Math.min(TINT_HUES - 1, Math.max(0, Math.floor(hue * TINT_HUES)));
   const level = Math.min(
     TINT_LEVELS - 1,
-    Math.max(0, Math.floor(Math.min(energy / 2.6, 1) * TINT_LEVELS))
+    Math.max(0, Math.floor(Math.min(energy / 2.6, 1) * TINT_LEVELS)),
   );
   return TINTS[hueIndex * TINT_LEVELS + level];
 }
@@ -264,12 +252,8 @@ function buildPalette(): Uint8Array {
     const span = Math.max(1e-5, upper[0] - lower[0]);
     const mix = Math.min(1, Math.max(0, (value - lower[0]) / span));
     palette[index * 3] = Math.round(lower[1][0] + (upper[1][0] - lower[1][0]) * mix);
-    palette[index * 3 + 1] = Math.round(
-      lower[1][1] + (upper[1][1] - lower[1][1]) * mix
-    );
-    palette[index * 3 + 2] = Math.round(
-      lower[1][2] + (upper[1][2] - lower[1][2]) * mix
-    );
+    palette[index * 3 + 1] = Math.round(lower[1][1] + (upper[1][1] - lower[1][1]) * mix);
+    palette[index * 3 + 2] = Math.round(lower[1][2] + (upper[1][2] - lower[1][2]) * mix);
   }
   return palette;
 }
@@ -281,9 +265,5 @@ function hslToRgb(h: number, s: number, l: number): [number, number, number] {
     const k = (n + hue * 12) % 12;
     return l - a * Math.max(-1, Math.min(k - 3, Math.min(9 - k, 1)));
   };
-  return [
-    Math.round(channel(0) * 255),
-    Math.round(channel(8) * 255),
-    Math.round(channel(4) * 255)
-  ];
+  return [Math.round(channel(0) * 255), Math.round(channel(8) * 255), Math.round(channel(4) * 255)];
 }

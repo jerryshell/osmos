@@ -23,17 +23,11 @@ export const Hud = (props: Props) => (
       <span class="brand-tag">{props.t("tagline")}</span>
     </div>
     <dl class="stats">
-      <Stat
-        label={props.t("population")}
-        value={props.format(props.stats().population)}
-      />
+      <Stat label={props.t("population")} value={props.format(props.stats().population)} />
       <Stat label={props.t("births")} value={props.format(props.stats().births)} />
       <Stat label={props.t("deaths")} value={props.format(props.stats().deaths)} />
       <Stat label={props.t("tick")} value={props.format(props.stats().tick)} />
-      <Stat
-        label={props.t("meanEnergy")}
-        value={props.format(props.stats().meanEnergy, 2)}
-      />
+      <Stat label={props.t("meanEnergy")} value={props.format(props.stats().meanEnergy, 2)} />
       <Stat label={props.t("seed")} value={props.format(props.seed())} />
     </dl>
   </header>

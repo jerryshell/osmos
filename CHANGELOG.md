@@ -4,6 +4,13 @@
 
 - 浏览器验证从 Playwright 换成 `agent-browser`，使用系统 Chrome。
 - 删除 `playwright` 依赖和 CI 的浏览器下载步骤。
+- 加入 Fallow：死代码、重复代码、复杂度和健康分，配置在 `.fallowrc.json`。
+- 加入 Oxfmt 格式化，配置在 `.oxfmtrc.json`，`npm run check` 包含格式检查。
+- 收紧 Oxlint：correctness 报错，开启 suspicious、perf、import、jsx-a11y 和 unicorn。
+- 新增 `AGENTS.md`，记录质量门禁、工具用法和约定。
+- 修复 HUD 统计按 `requestAnimationFrame` 返回值取模的问题，改为按帧计数。
+- 拆分 `createEcology`、帧循环和验证脚本的静态服务器，Fallow 报告归零。
+- Vite 增加 `server.warmup` 和 `optimizeDeps.include`，缩短开发冷启动。
 
 ## v3.0.1
 

@@ -25,7 +25,7 @@ export const Controls = (props: Props) => (
     >
       {props.paused() ? props.t("resume") : props.t("pause")}
     </button>
-    <div class="speeds" role="group" aria-label={props.t("speedGroup")}>
+    <fieldset class="speeds" aria-label={props.t("speedGroup")}>
       <For each={SPEEDS}>
         {(value) => (
           <button
@@ -39,15 +39,13 @@ export const Controls = (props: Props) => (
           </button>
         )}
       </For>
-    </div>
+    </fieldset>
     <button type="button" onClick={props.onReset}>
       {props.t("reset")}
     </button>
     <button
       type="button"
-      aria-label={
-        props.locale() === "zh" ? props.t("switchToEnglish") : props.t("switchToChinese")
-      }
+      aria-label={props.locale() === "zh" ? props.t("switchToEnglish") : props.t("switchToChinese")}
       onClick={props.onToggleLocale}
     >
       {props.locale() === "zh" ? props.t("languageEnglish") : props.t("languageChinese")}

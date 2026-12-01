@@ -5,6 +5,10 @@ export default defineConfig({
   plugins: [solidPlugin()],
   server: {
     port: 8000,
+    warmup: { clientFiles: ["./src/index.tsx"] },
+  },
+  optimizeDeps: {
+    include: ["pixi.js", "solid-js", "@solidjs/web"],
   },
   build: {
     target: "esnext",
