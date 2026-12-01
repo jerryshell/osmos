@@ -1,4 +1,4 @@
-import { batch, createSignal, onCleanup } from "solid-js";
+import { createSignal } from "solid-js";
 import type { Accessor, Setter } from "solid-js";
 import * as osmos from "../osmos-wasm";
 import { EcologyView, type Snapshot } from "./renderer";
@@ -38,7 +38,7 @@ export type Ecology = {
   selected: Accessor<number | null>;
   ready: Accessor<boolean>;
   error: Accessor<string | null>;
-  start: (canvas: HTMLCanvasElement, host: HTMLElement) => void;
+  start: (canvas: HTMLCanvasElement, host: HTMLElement) => () => void;
   pick: (clientX: number, clientY: number) => number | null;
   select: Setter<number | null>;
   reset: () => void;
@@ -178,11 +178,9 @@ export function createEcology(options: Options): Ecology {
           if (frame % STATS_EVERY === 0) {
             const next = sim.stats() as Stats;
             const nextDetail = id === null ? null : (sim.inspect(id) as Detail | null);
-            batch(() => {
-              setStats(next);
-              setDetail(nextDetail);
-              if (id !== null && nextDetail === null) setSelected(null);
-            });
+            setStats(next);
+            setDetail(nextDetail);
+            if (id !== null && nextDetail === null) setSelected(null);
           }
         };
 
@@ -195,25 +193,23 @@ export function createEcology(options: Options): Ecology {
       }
     };
 
-    onCleanup(() => {
+    void boot();
+
+    return () => {
       disposed = true;
       cancelAnimationFrame(raf);
       view?.destroy();
       engine?.free();
       view = null;
       engine = null;
-    });
-
-    void boot();
+    };
   };
 
   const reset = () => {
     engine?.reset(options.seed());
-    batch(() => {
-      setSelected(null);
-      setDetail(null);
-      if (engine) setStats(engine.stats() as Stats);
-    });
+    setSelected(null);
+    setDetail(null);
+    if (engine) setStats(engine.stats() as Stats);
   };
 
   const pick = (clientX: number, clientY: number) => picker?.(clientX, clientY) ?? null;

@@ -1,4 +1,4 @@
-import { Show, createEffect, createSignal, onCleanup, onMount } from "solid-js";
+import { Show, createEffect, createSignal, onSettled } from "solid-js";
 import { Controls } from "./components/Controls";
 import { ErrorCard } from "./components/ErrorCard";
 import { Hud } from "./components/Hud";
@@ -37,22 +37,24 @@ const App = () => {
       minimumFractionDigits: digits
     });
 
-  createEffect(() => {
-    const current = locale();
-    document.documentElement.lang = localeTag(current);
-    document.title = messages[current].documentTitle;
-    const url = new URL(window.location.href);
-    url.searchParams.set("seed", String(seed()));
-    url.searchParams.set("lang", current);
-    window.history.replaceState(null, "", url);
-    persistLocale(current);
-  });
+  createEffect(
+    () => ({ current: locale(), value: seed() }),
+    ({ current, value }) => {
+      document.documentElement.lang = localeTag(current);
+      document.title = messages[current].documentTitle;
+      const url = new URL(window.location.href);
+      url.searchParams.set("seed", String(value));
+      url.searchParams.set("lang", current);
+      window.history.replaceState(null, "", url);
+      persistLocale(current);
+    }
+  );
 
-  onMount(() => {
+  onSettled(() => {
     const canvas = refs.canvas;
     const host = refs.host;
     if (!canvas || !host) return;
-    ecology.start(canvas, host);
+    const stop = ecology.start(canvas, host);
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.code === "Space") {
@@ -61,7 +63,10 @@ const App = () => {
       }
     };
     window.addEventListener("keydown", onKeyDown);
-    onCleanup(() => window.removeEventListener("keydown", onKeyDown));
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      stop();
+    };
   });
 
   const reset = () => {

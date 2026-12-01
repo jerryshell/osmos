@@ -20,7 +20,7 @@ export const Controls = (props: Props) => (
     <button
       type="button"
       class="primary"
-      aria-pressed={props.paused()}
+      aria-pressed={props.paused() ? "true" : "false"}
       onClick={props.onTogglePause}
     >
       {props.paused() ? props.t("resume") : props.t("pause")}
@@ -30,8 +30,10 @@ export const Controls = (props: Props) => (
         {(value) => (
           <button
             type="button"
-            aria-pressed={props.speed() === value}
-            onClick={() => props.onSpeed(value)}
+            aria-pressed={props.speed() === value ? "true" : "false"}
+            onClick={() => {
+              props.onSpeed(value);
+            }}
           >
             {value}×
           </button>

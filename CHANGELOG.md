@@ -1,5 +1,16 @@
 # 更新记录
 
+## v3.0.1
+
+- 升级 Solid 到 2.0.4，渲染入口换成 `@solidjs/web`，构建插件换成 `@solidjs/vite-plugin` 3.0.1。
+- 按 Solid 2 迁移：`onMount` 改为 `onSettled` 并返回清理函数，`createEffect` 拆成计算和副作用两段，移除 `batch`。
+- TypeScript 从 5.9 升到 7.0.2，Vite 升到 8.4.0，Oxlint 升到 1.96.0，Playwright 升到 1.65.1。
+- Rust 依赖：`wasm-bindgen` 0.2.130，`js-sys` 0.3.107。
+- 移除 release profile 的 `strip = true`，恢复 wasm-bindgen 需要的 target features 段。
+- Vercel 构建固定 `wasm-pack` 0.15.1。
+- CI 升级到 `actions/checkout@v7` 和 `actions/setup-node@v7`。
+- 入口 JavaScript 从 39.47 KB 增到 62.85 KB，wasm 从 54.11 KB 降到 54.06 KB。
+
 ## v3.0.0
 
 - 重写为神经生态模拟：能量场、质体、随机循环网络、繁殖、变异和死亡。

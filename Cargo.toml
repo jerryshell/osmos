@@ -4,6 +4,5 @@ members = ["osmos-core", "osmos-sim", "osmos-wasm", "osmos-headless"]
 
 [profile.release]
 lto = true
-strip = true
 panic = "abort"
 codegen-units = 1

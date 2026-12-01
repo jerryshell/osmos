@@ -24,7 +24,7 @@ App -> Engine -> World -> Snapshot -> wasm -> PixiJS -> WebGL
 - `osmos-sim`：能量场、质体、密度网格、世界、快照和统计。
 - `osmos-wasm`：WebAssembly ABI。
 - `osmos-headless`：无头运行和 CSV 输出。
-- `osmos-web`：SolidJS 界面和 PixiJS 渲染。
+- `osmos-web`：Solid 2 界面和 PixiJS 8 渲染。
 
 ## 世界
 
@@ -103,7 +103,7 @@ App -> Engine -> World -> Snapshot -> wasm -> PixiJS -> WebGL
 - 组件只运行一次，更新由信号驱动。
 - `App` 持有语言、暂停、速度和种子四个信号。
 - `createEcology` 是自定义 primitive，封装引擎、渲染器、帧循环、选择和检查数据。
-- 它在组件所有者内启动，清理函数随所有者释放。
+- 由 `onSettled` 启动，返回的清理函数在组件释放时运行。
 - 统计和检查数据每 8 帧批量写入，使用 `batch` 合并。
 - `Hud`、`Inspector`、`Controls`、`ErrorCard` 是独立组件，只读取自己需要的访问器。
 - 指针事件和键盘事件绑定在 JSX 或 `onMount` 中，随组件清理。

@@ -14,18 +14,19 @@
     "verify:ui": "node scripts/verify-ui.mjs"
   },
   "devDependencies": {
-    "oxlint": "^1.89.0",
-    "playwright": "^1.64.1",
-    "typescript": "^5.7.2",
-    "vite": "^8.3.5",
-    "vite-plugin-solid": "^2.11.12"
+    "@solidjs/vite-plugin": "^3.0.1",
+    "oxlint": "^1.96.0",
+    "playwright": "^1.65.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.0"
   },
   "dependencies": {
+    "@solidjs/web": "^2.0.4",
     "pixi.js": "^8.23.0",
-    "solid-js": "^1.9.5"
+    "solid-js": "^2.0.4"
   },
   "type": "module",
   "engines": {
-    "node": ">=20.19"
+    "node": ">=22.12"
   }
 }

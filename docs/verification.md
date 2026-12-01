@@ -38,11 +38,11 @@ CHROME_PATH=/usr/bin/google-chrome VERIFY_INTERACTIONS=1 npm run verify:ui
 
 ## 体积
 
-- wasm 54.11 KB，gzip 20.97 KB。
-- 入口 JavaScript 39.47 KB，gzip 14.90 KB。
-- 全部 JavaScript 563.69 KB，gzip 168.52 KB。PixiJS 占大部分。
+- wasm 54.06 KB，gzip 22.39 KB。
+- 入口 JavaScript 62.85 KB，gzip 24.43 KB。Solid 2 运行时比 1.x 大。
+- 全部 JavaScript 587.57 KB，gzip 179.73 KB。PixiJS 和 Solid 2 占大部分。
 - CSS 4.47 KB，gzip 1.52 KB。
-- `dist/` 共 668 KB。
+- `dist/` 共 696 KB。
 
 ## 语言
 

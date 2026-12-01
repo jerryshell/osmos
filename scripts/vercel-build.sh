@@ -2,7 +2,7 @@
 # Build osmos-web for Vercel. Installs the Rust toolchain when it is missing.
 set -euo pipefail
 
-WASM_PACK_VERSION=0.15.0
+WASM_PACK_VERSION=0.15.1
 
 export PATH="$HOME/.cargo/bin:$HOME/.local/bin:$PATH"
 
