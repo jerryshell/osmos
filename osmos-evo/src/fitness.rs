@@ -8,13 +8,6 @@ pub fn score(mass: f32, target: f32) -> f32 {
     mass + SURVIVAL_BONUS + if mass >= target { TARGET_BONUS } else { 0.0 }
 }
 
-pub fn mean(values: &[f32]) -> f32 {
-    if values.is_empty() {
-        return 0.0;
-    }
-    values.iter().sum::<f32>() / values.len() as f32
-}
-
 pub fn median(values: &[f32]) -> f32 {
     if values.is_empty() {
         return 0.0;

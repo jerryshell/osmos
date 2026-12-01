@@ -2,14 +2,14 @@
 
 ## 当前状态
 
-- 生产版：<https://osmos.jerryshell.eu.org/>，`v2.0.1` 已上线。
-- 预览版：<https://osmos.jerryshell.eu.org/next/>，同一构建。
-- 当前定位：`v2.0.1` 正式版。
+- 生产版：<https://osmos-wine.vercel.app/>，`v2.0.1`。
+- 预览版：每次部署生成独立 URL，默认受登录保护。
+- 站点托管：Vercel 项目 `osmos`，团队 `jerryshell`，计划 Hobby。不绑定自定义域名。
+- 旧托管：1Panel 站点类型 `static`，内容在 `/www/sites/osmos.jerryshell.eu.org/index/`，<https://osmos.jerryshell.eu.org/> 仍指向它。
+- 线上构建：wasm 107.69 KB，JavaScript 38.34 KB。
 - CI：已通过。
 - 浸泡：600 秒桌面 8× 通过，`v2.0.0` 记录。
 - 跨浏览器：Firefox 通过，WebKit 功能通过但帧率低于 60，`v2.0.0` 记录。
-- 站点托管：1Panel 站点类型 `static`，内容在 `/www/sites/osmos.jerryshell.eu.org/index/`。
-- 线上构建：提交 `c500b25`，wasm 102.09 KB，JavaScript 38.33 KB。
 
 ## 发布门禁
 
@@ -45,18 +45,25 @@ VERIFY_SECONDS=5 VERIFY_BROWSER=firefox VERIFY_CASE=mobile-1x npm run verify:ui
 VERIFY_SECONDS=5 VERIFY_BROWSER=webkit VERIFY_CASE=mobile-1x npm run verify:ui
 ```
 
-## 生产切换
+## 部署
 
-切换前必须备份当前站点和 vhost，并确认回滚命令。切换生产根站属于不可逆操作，需要单独确认。
+构建在 Vercel 上执行。`vercel.json` 指定安装命令、构建命令和输出目录 `osmos-web/dist`。`scripts/vercel-build.sh` 在缺少工具链时安装 Rust、`wasm32-unknown-unknown` 目标和 `wasm-pack`。
 
-1. 记录当前生产文件和 vhost。
-2. 生成预览构建。
-3. 将生产根站指向新构建。
-4. 检查首页、场景切换、语言切换和错误日志。
-5. 如果检查失败，恢复备份并重新加载服务。
+```bash
+npx vercel@latest link --scope jerryshell   # 仅首次
+npx vercel@latest deploy --prod --scope jerryshell
+```
+
+本地可复现同一构建。
+
+```bash
+bash scripts/vercel-build.sh
+```
+
+发布前执行发布门禁。发布后检查首页、场景切换和语言切换。失败时在 Vercel 中选择上一个正常部署回滚；如需回到旧托管，访问 <https://osmos.jerryshell.eu.org/>。
 
 ## 未验证
 
 - Safari 真机和真实移动网络。
-- 生产切换和回滚演练。
+- Vercel 回滚演练。
 - WebKit 的 60 fps 目标。

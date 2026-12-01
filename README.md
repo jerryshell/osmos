@@ -2,10 +2,10 @@
 
 Osmos 是一个零玩家质量模拟项目，使用 Rust、WebAssembly、Vite 和 Canvas 2D 构建。项目关注质量、动量、吞噬、环绕边界和遗传算法共同形成的多质体行为。
 
-当前版本为 `v2.0.0`。生产站点已切换。
+当前版本为 `v2.0.1`。站点部署在 Vercel。
 
-- 生产：<https://osmos.jerryshell.eu.org/>
-- 预览：<https://osmos.jerryshell.eu.org/next/>
+- 生产：<https://osmos-wine.vercel.app/>
+- 预览：每次部署生成独立 URL，受 Vercel 登录保护
 
 ## 当前实现
 
@@ -59,6 +59,16 @@ npm run build:all
 `npm run check` 执行 TypeScript 类型检查和 Oxlint。`npm run build:all` 执行 `wasm-pack` 发布构建和 `wasm-opt`，然后由 Vite 生成 `dist/`。
 
 也可以分开执行 `npm run build:wasm` 和 `npm run build`。
+
+## 部署
+
+站点部署在 Vercel，不绑定自定义域名。构建配置在 `vercel.json`，构建脚本是 `scripts/vercel-build.sh`。
+
+```bash
+npx vercel@latest deploy --prod --scope jerryshell
+```
+
+细节见 `docs/release.md`。
 
 ## 项目结构
 

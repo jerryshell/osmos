@@ -1,0 +1,5 @@
+.github
+target
+osmos-web/node_modules
+osmos-web/dist
+osmos-web/osmos-wasm

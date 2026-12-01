@@ -63,14 +63,14 @@ GitHub Actions 运行成功。
 - 工作流：`.github/workflows/ci.yml`
 - 运行：<https://github.com/jerryshell/osmos/actions/runs/39931590182>
 
-## 预览
+## 线上
 
-<https://osmos.jerryshell.eu.org/>
+<https://osmos-wine.vercel.app/>
 
-生产站点已切换为 `v2.0.0`。预览站点 `/next/` 使用同一构建。
+生产站点部署在 Vercel，版本 `v2.0.1`，不绑定自定义域名。旧站点 <https://osmos.jerryshell.eu.org/> 仍在 1Panel。
 
 ## 未验证
 
 - Safari 真机、真实移动网络和触摸操作。
-- 生产切换和回滚演练。
+- Vercel 回滚演练。
 - WebKit 的 60 fps 目标。

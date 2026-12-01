@@ -2,3 +2,5 @@
 /.audit/
 **/pkg
 **/*.DS_Store
+.vercel
+/osmos-web/osmos-wasm

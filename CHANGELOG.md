@@ -1,5 +1,13 @@
 # 更新记录
 
+## 未发布
+
+- 站点部署从 1Panel 静态托管切换到 Vercel。
+- 新增 `vercel.json`、`scripts/vercel-build.sh` 和 `.vercelignore`。
+- Vercel 构建在缺少工具链时安装 Rust、`wasm32-unknown-unknown` 目标和 `wasm-pack`。
+- 不绑定自定义域名，生产地址为 `osmos-wine.vercel.app`。
+- `jerryshell.eu.org` 的记录不变，旧 1Panel 站点保留，作为回滚路径。
+
 ## v2.0.1
 
 - 删除脚本猎手、脚本猎物和单学习者训练路径。64 个质体全部是学习者。
