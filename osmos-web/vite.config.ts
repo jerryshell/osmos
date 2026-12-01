@@ -9,6 +9,7 @@ export default defineConfig({
   },
   optimizeDeps: {
     include: ["pixi.js", "solid-js", "@solidjs/web"],
+    exclude: ["@ui-sdk/core"],
   },
   build: {
     target: "esnext",

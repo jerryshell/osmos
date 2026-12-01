@@ -42,6 +42,7 @@ npm run verify:ui    # agent-browser 驱动 Chrome
 - **TypeScript 7**（`tsc`）：类型检查，作为原生编译器运行。
 - **Vite 8**（Rolldown）：开发和构建。`server.warmup` 和 `optimizeDeps` 在 `osmos-web/vite.config.ts`。
 - **agent-browser**：真实浏览器验证，`osmos-web/scripts/verify-ui.mjs`。
+- **ui-sdk**：无样式、带无障碍行为的组件库。使用前读 `node_modules/@ui-sdk/solid/docs/llms.txt`。帮助面板按需加载，不要改成同步导入。
 - **Bun**：可选的快速运行器。`bun scripts/verify-ui.mjs` 能跑同一脚本；包管理仍以 `package-lock.json` 和 npm 为准。
 
 ## 约定

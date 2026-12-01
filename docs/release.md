@@ -6,7 +6,7 @@
 - 预览版：每次部署生成独立 URL，默认受登录保护。
 - 站点托管：Vercel 项目 `osmos`，团队 `jerryshell`，计划 Hobby。不绑定自定义域名。
 - 旧托管：1Panel 站点类型 `static`，内容在 `/www/sites/osmos.jerryshell.eu.org/index/`，<https://osmos.jerryshell.eu.org/> 仍指向它。
-- 线上构建：wasm 74.72 KB，JavaScript 590.43 KB（含 PixiJS 与 Solid 2）。
+- 线上构建：wasm 74.72 KB，入口 JavaScript 30.80 KB，帮助面板分块 92.49 KB。
 - CI：已通过。
 - 浏览器验证：桌面和手机通过，真实 GPU 帧率未测量。
 

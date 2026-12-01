@@ -27,6 +27,7 @@ CHROME_PATH=/usr/bin/google-chrome VERIFY_INTERACTIONS=1 npm run verify:ui
 - 桌面 1280 × 800 和手机 390 × 844 加载无页面错误。
 - 暂停、继续、1×、2×、4×、重置和语言切换可用。
 - 点击质体后检查面板显示能量、年龄、色相、代谢、变异率、分裂阈值、推力、摄取和结合数。
+- 帮助按钮打开说明面板，Esc 关闭，页面错误为 0。
 - 手机下按钮不小于 44 px。
 - `agent-browser` 驱动系统 Chrome，无头模式使用软件渲染，帧率不能代表真实设备。真实 GPU 帧率未验证。
 
@@ -39,10 +40,11 @@ CHROME_PATH=/usr/bin/google-chrome VERIFY_INTERACTIONS=1 npm run verify:ui
 ## 体积
 
 - wasm 74.72 KB，gzip 29.52 KB。
-- 入口 JavaScript 65.72 KB，gzip 25.27 KB。
-- 全部 JavaScript 590.43 KB，gzip 180.57 KB。PixiJS 和 Solid 2 占大部分。
-- CSS 4.49 KB，gzip 1.52 KB。
-- `dist/` 共 720 KB。
+- 入口 JavaScript 30.80 KB，gzip 11.65 KB。
+- 帮助面板为独立分块 92.49 KB，gzip 33.64 KB，首次打开时加载。
+- 全部 JavaScript 773.72 KB，gzip 246.95 KB。`@ui-sdk/core` 与 PixiJS 占大部分。
+- CSS 6.33 KB，gzip 1.96 KB。
+- `dist/` 共 908 KB。
 
 ## 语言
 

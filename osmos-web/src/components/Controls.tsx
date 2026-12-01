@@ -13,6 +13,7 @@ type Props = {
   onSpeed: (value: number) => void;
   onReset: () => void;
   onToggleLocale: () => void;
+  onHelp: () => void;
 };
 
 export const Controls = (props: Props) => (
@@ -49,6 +50,9 @@ export const Controls = (props: Props) => (
       onClick={props.onToggleLocale}
     >
       {props.locale() === "zh" ? props.t("languageEnglish") : props.t("languageChinese")}
+    </button>
+    <button type="button" class="help" aria-label={props.t("help")} onClick={props.onHelp}>
+      ?
     </button>
   </footer>
 );

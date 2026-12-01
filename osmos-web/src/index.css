@@ -8,6 +8,9 @@
   --panel: rgba(6, 16, 20, 0.72);
   --line: rgba(86, 242, 207, 0.22);
   --muted: rgba(196, 232, 224, 0.62);
+  --z-stage: 0;
+  --z-scrim: 1;
+  --z-ui: 2;
 }
 
 * {
@@ -32,7 +35,7 @@ body {
   content: "";
   position: fixed;
   inset: 0;
-  z-index: 1;
+  z-index: var(--z-scrim);
   pointer-events: none;
   background: linear-gradient(
     to bottom,
@@ -44,7 +47,7 @@ body {
 }
 
 #stage {
-  z-index: 0;
+  z-index: var(--z-stage);
 }
 
 #hud,
@@ -52,7 +55,7 @@ body {
 #inspector,
 #hint,
 #caption {
-  z-index: 2;
+  z-index: var(--z-ui);
 }
 
 #stage {
@@ -76,7 +79,7 @@ canvas {
   align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
-  padding: 18px 22px;
+  padding: calc(18px + env(safe-area-inset-top)) 22px 18px;
   pointer-events: none;
 }
 
@@ -133,7 +136,7 @@ canvas {
 #controls {
   position: fixed;
   left: 50%;
-  bottom: 22px;
+  bottom: calc(22px + env(safe-area-inset-bottom));
   transform: translateX(-50%);
   display: flex;
   align-items: center;
@@ -209,7 +212,7 @@ button.primary:hover {
 #hint {
   position: fixed;
   left: 22px;
-  bottom: 30px;
+  bottom: calc(30px + env(safe-area-inset-bottom));
   margin: 0;
   font-size: 10px;
   letter-spacing: 0.12em;
@@ -221,7 +224,7 @@ button.primary:hover {
 #caption {
   position: fixed;
   left: 22px;
-  bottom: 52px;
+  bottom: calc(52px + env(safe-area-inset-bottom));
   margin: 0;
   max-width: 320px;
   font-size: 10px;
@@ -357,14 +360,14 @@ button.primary:hover {
 
   #hint {
     left: 50%;
-    bottom: 84px;
+    bottom: calc(84px + env(safe-area-inset-bottom));
     transform: translateX(-50%);
     white-space: nowrap;
     font-size: 9px;
   }
 
   #controls {
-    bottom: 14px;
+    bottom: calc(14px + env(safe-area-inset-bottom));
     max-width: calc(100vw - 20px);
   }
 
@@ -377,7 +380,7 @@ button.primary:hover {
   #inspector {
     top: auto;
     right: 10px;
-    bottom: 84px;
+    bottom: calc(84px + env(safe-area-inset-bottom));
     left: 10px;
     width: auto;
   }
@@ -391,4 +394,123 @@ button.primary:hover {
   button {
     transition: none;
   }
+}
+
+#controls .help {
+  min-width: 44px;
+  padding: 0;
+  font-size: 14px;
+  font-weight: 600;
+  border: 1px solid var(--line);
+}
+
+[data-slot="dialog-backdrop"] {
+  position: fixed;
+  inset: 0;
+  background: rgba(3, 7, 10, 0.72);
+  backdrop-filter: blur(6px);
+}
+
+[data-slot="dialog-content"] {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(440px, calc(100vw - 32px));
+  max-height: min(80vh, 640px);
+  overflow-y: auto;
+  padding: 18px 20px 20px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: rgba(6, 16, 20, 0.97);
+  color: #eafff9;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55);
+}
+
+.dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+[data-slot="dialog-title"] {
+  margin: 0;
+  font-size: 13px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent);
+  text-wrap: balance;
+}
+
+[data-slot="dialog-description"] {
+  margin: 0 0 6px;
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--muted);
+  text-wrap: pretty;
+}
+
+[data-slot="dialog-content"] h3 {
+  margin: 16px 0 8px;
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.dialog-head .icon {
+  min-height: 32px;
+  min-width: 32px;
+  padding: 0;
+  font-size: 16px;
+  color: var(--muted);
+}
+
+.legend,
+.keys {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.legend li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-top: 5px;
+  border-radius: 50%;
+}
+
+.dot.food {
+  background: #56f2cf;
+}
+
+.dot.feed {
+  background: #ffd479;
+}
+
+.dot.bond {
+  background: #9bfbe0;
+}
+
+.dot.kill {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px #fff3b0;
+}
+
+.dot.cell {
+  background: #d58bff;
 }

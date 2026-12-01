@@ -164,6 +164,19 @@ if (process.env.VERIFY_INTERACTIONS === "1") {
       "document.querySelectorAll('#controls button')[3].getAttribute('aria-pressed')",
     );
 
+    await command(session, ["find", "role", "button", "click", "--name", "How it works"]);
+    await command(session, ["wait", "700"]);
+    const helpTitle = await evaluate(
+      session,
+      "document.querySelector('[data-slot=\"dialog-title\"]')?.textContent ?? null",
+    );
+    await command(session, ["press", "Escape"]);
+    await command(session, ["wait", "300"]);
+    const helpClosed = await evaluate(
+      session,
+      "document.querySelector('[data-slot=\"dialog-content\"]') === null",
+    );
+
     const seedBefore = await evaluate(session, "new URL(location.href).searchParams.get('seed')");
     await command(session, ["find", "role", "button", "click", "--name", "Reset"]);
     await command(session, ["wait", "300"]);
@@ -199,6 +212,8 @@ if (process.env.VERIFY_INTERACTIONS === "1") {
         pausedTick,
         pausedTick2,
         speedPressed,
+        helpTitle,
+        helpClosed,
         seedBefore,
         seedAfter,
         zhLang,

@@ -31,6 +31,8 @@
   },
   "dependencies": {
     "@solidjs/web": "^2.0.4",
+    "@ui-sdk/core": "^0.1.0-beta.23",
+    "@ui-sdk/solid": "^0.1.0-beta.23",
     "pixi.js": "^8.23.0",
     "solid-js": "^2.0.4"
   },

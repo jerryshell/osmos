@@ -141,6 +141,7 @@ App -> Engine -> World -> Snapshot -> wasm -> PixiJS -> WebGL
 - 由 `onSettled` 启动，返回的清理函数在组件释放时运行。
 - 统计和检查数据每 8 帧写入一次。
 - `Hud`、`Inspector`、`Controls`、`ErrorCard` 是独立组件，只读取自己需要的访问器。
+- 帮助面板基于 `@ui-sdk/solid` 的 Dialog，按需动态导入，不进入首屏分块。
 - 指针事件和键盘事件绑定在 JSX 或 `onSettled` 中，随组件清理。
 
 ## 渲染

@@ -1,4 +1,5 @@
 import { Show, createEffect, createSignal, onSettled } from "solid-js";
+import type { Component } from "solid-js";
 import { Controls } from "./components/Controls";
 import { ErrorCard } from "./components/ErrorCard";
 import { Hud } from "./components/Hud";
@@ -14,6 +15,14 @@ import {
   type MessageKey,
 } from "./i18n";
 
+type HelpDialogModule = {
+  HelpDialog: Component<{
+    t: (key: MessageKey) => string;
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+  }>;
+};
+
 const readSeed = (): number => {
   const value = new URLSearchParams(window.location.search).get("seed");
   const parsed = value ? Number.parseInt(value, 10) : Number.NaN;
@@ -27,6 +36,8 @@ const App = () => {
   const [paused, setPaused] = createSignal(false);
   const [speed, setSpeed] = createSignal(1);
   const [seed, setSeed] = createSignal(readSeed());
+  const [helpOpen, setHelpOpen] = createSignal(false);
+  const [helpModule, setHelpModule] = createSignal<HelpDialogModule | null>(null);
 
   const ecology = createEcology({ seed, paused, speed });
 
@@ -58,6 +69,12 @@ const App = () => {
     const stop = ecology.start(canvas, host);
 
     const onKeyDown = (event: KeyboardEvent) => {
+      if (helpOpen()) return;
+      if (event.key === "?") {
+        event.preventDefault();
+        openHelp();
+        return;
+      }
       if (event.code === "Space") {
         event.preventDefault();
         setPaused((value) => !value);
@@ -69,6 +86,15 @@ const App = () => {
       stop();
     };
   });
+
+  const openHelp = () => {
+    setHelpOpen(true);
+    if (!helpModule()) {
+      void import("./components/HelpDialog").then((module) => {
+        setHelpModule(() => ({ HelpDialog: module.HelpDialog }));
+      });
+    }
+  };
 
   const reset = () => {
     setSeed(Date.now() >>> 0);
@@ -102,7 +128,15 @@ const App = () => {
         onSpeed={setSpeed}
         onReset={reset}
         onToggleLocale={() => setLocale((value) => (value === "zh" ? "en" : "zh"))}
+        onHelp={openHelp}
       />
+
+      <Show when={helpModule()}>
+        {(module) => {
+          const Help = module().HelpDialog;
+          return <Help t={t} open={helpOpen()} onOpenChange={setHelpOpen} />;
+        }}
+      </Show>
 
       <p id="hint">{t("hint")}</p>
 
