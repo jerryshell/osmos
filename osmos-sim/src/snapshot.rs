@@ -1,40 +1,60 @@
-pub const MOTE_STATE_STRIDE: usize = 7;
-pub const PELLET_STATE_STRIDE: usize = 4;
-pub const EJECTA_STATE_STRIDE: usize = 5;
-pub const WELL_STATE_STRIDE: usize = 4;
-
-pub const FLAG_ALIVE: u8 = 1;
-pub const FLAG_TARGET_REACHED: u8 = 2;
-
-#[derive(Clone, Debug, Default)]
+/// 一帧的统计量。
+#[derive(Clone, Copy, Debug, Default)]
 pub struct Stats {
-    pub generation: u32,
     pub tick: u64,
-    pub alive: u32,
-    pub pellets: u32,
-    pub ejecta: u32,
-    pub best_mass: f32,
-    pub total_mass: f32,
+    pub population: usize,
+    pub births: u64,
+    pub deaths: u64,
+    pub field_energy: f64,
+    pub particle_energy: f64,
+    pub mean_energy: f32,
+    pub mean_age: f32,
+    pub max_age: u32,
+    pub dissipated: f64,
 }
 
+/// 扁平快照。供 WebAssembly 和命令行复用。
 #[derive(Clone, Debug, Default)]
 pub struct Snapshot {
     pub tick: u64,
-    pub mote_ids: Vec<u32>,
-    pub mote_state: Vec<f32>,
-    pub mote_flags: Vec<u8>,
-    pub pellet_state: Vec<f32>,
-    pub ejecta_state: Vec<f32>,
-    pub well_state: Vec<f32>,
+    pub field_side: usize,
+    pub field: Vec<u8>,
+    pub ids: Vec<u32>,
+    pub xs: Vec<f32>,
+    pub ys: Vec<f32>,
+    pub vx: Vec<f32>,
+    pub vy: Vec<f32>,
+    pub energy: Vec<f32>,
+    pub size: Vec<f32>,
+    pub hue: Vec<f32>,
+    pub age: Vec<f32>,
     pub stats: Stats,
 }
 
 impl Snapshot {
-    pub fn mote_count(&self) -> usize {
-        self.mote_ids.len()
+    pub fn new(field_side: usize) -> Self {
+        Self {
+            field_side,
+            field: vec![0; field_side * field_side],
+            ..Self::default()
+        }
     }
 
-    pub fn pellet_count(&self) -> usize {
-        self.pellet_state.len() / PELLET_STATE_STRIDE
+    pub fn clear(&mut self, field_side: usize) {
+        self.field_side = field_side;
+        self.field.resize(field_side * field_side, 0);
+        self.ids.clear();
+        self.xs.clear();
+        self.ys.clear();
+        self.vx.clear();
+        self.vy.clear();
+        self.energy.clear();
+        self.size.clear();
+        self.hue.clear();
+        self.age.clear();
+    }
+
+    pub fn population(&self) -> usize {
+        self.ids.len()
     }
 }

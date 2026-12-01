@@ -1,166 +1,150 @@
-use js_sys::{Float32Array, Object, Reflect, Uint32Array, Uint8Array};
+use js_sys::Object;
+use osmos_sim::{SimConfig, Snapshot, World};
 use wasm_bindgen::prelude::*;
 
 #[wasm_bindgen]
 pub struct Engine {
-    inner: osmos_evo::Engine,
+    world: World,
+    snapshot: Snapshot,
 }
 
 #[wasm_bindgen]
 impl Engine {
     #[wasm_bindgen(constructor)]
-    pub fn new(seed: u32, scenario: u32) -> Self {
-        Self {
-            inner: osmos_evo::Engine::with_scenario(
-                seed as u64,
-                osmos_evo::Scenario::from_id(scenario),
-            ),
-        }
+    pub fn new(seed: u32) -> Self {
+        let config = SimConfig {
+            seed: seed as u64,
+            ..SimConfig::default()
+        };
+        let world = World::new(config);
+        let snapshot = Snapshot::new(world.field_side());
+        Self { world, snapshot }
     }
 
     pub fn step(&mut self, steps: u32) {
-        self.inner.step(steps);
+        self.world.step_n(steps);
     }
 
     pub fn reset(&mut self, seed: u32) {
-        self.inner.reset(seed as u64);
+        self.world.reset(seed as u64);
+    }
+
+    pub fn population(&self) -> usize {
+        self.world.population()
+    }
+
+    pub fn capacity(&self) -> usize {
+        self.world.capacity()
+    }
+
+    pub fn field_side(&self) -> usize {
+        self.world.field_side()
+    }
+
+    /// 把存活质体写入调用方提供的数组，返回数量。
+    #[allow(clippy::too_many_arguments)]
+    pub fn copy_particles(
+        &mut self,
+        ids: &mut [u32],
+        xs: &mut [f32],
+        ys: &mut [f32],
+        energy: &mut [f32],
+        size: &mut [f32],
+        hues: &mut [f32],
+        ages: &mut [f32],
+    ) -> usize {
+        self.world.snapshot_into(&mut self.snapshot);
+        let snapshot = &self.snapshot;
+        let count = snapshot
+            .population()
+            .min(ids.len())
+            .min(xs.len())
+            .min(ys.len())
+            .min(energy.len())
+            .min(size.len())
+            .min(hues.len())
+            .min(ages.len());
+        ids[..count].copy_from_slice(&snapshot.ids[..count]);
+        xs[..count].copy_from_slice(&snapshot.xs[..count]);
+        ys[..count].copy_from_slice(&snapshot.ys[..count]);
+        energy[..count].copy_from_slice(&snapshot.energy[..count]);
+        size[..count].copy_from_slice(&snapshot.size[..count]);
+        hues[..count].copy_from_slice(&snapshot.hue[..count]);
+        ages[..count].copy_from_slice(&snapshot.age[..count]);
+        count
+    }
+
+    /// 把能量场写入调用方提供的数组，返回写入的单元数。
+    pub fn copy_field(&mut self, out: &mut [u8]) -> usize {
+        self.world.snapshot_into(&mut self.snapshot);
+        let snapshot = &self.snapshot;
+        let count = snapshot.field.len().min(out.len());
+        out[..count].copy_from_slice(&snapshot.field[..count]);
+        count
+    }
+
+    pub fn stats(&self) -> JsValue {
+        let stats = self.world.stats();
+        let object = Object::new();
+        set(&object, "tick", JsValue::from_f64(stats.tick as f64));
+        set(
+            &object,
+            "population",
+            JsValue::from_f64(stats.population as f64),
+        );
+        set(&object, "births", JsValue::from_f64(stats.births as f64));
+        set(&object, "deaths", JsValue::from_f64(stats.deaths as f64));
+        set(
+            &object,
+            "fieldEnergy",
+            JsValue::from_f64(stats.field_energy),
+        );
+        set(
+            &object,
+            "particleEnergy",
+            JsValue::from_f64(stats.particle_energy),
+        );
+        set(
+            &object,
+            "meanEnergy",
+            JsValue::from_f64(stats.mean_energy as f64),
+        );
+        set(&object, "meanAge", JsValue::from_f64(stats.mean_age as f64));
+        set(&object, "maxAge", JsValue::from_f64(stats.max_age as f64));
+        object.into()
     }
 
     pub fn inspect(&self, id: u32) -> JsValue {
-        let Some(detail) = self.inner.inspect(id) else {
+        let Some(detail) = self.world.inspect(id) else {
             return JsValue::NULL;
         };
-        let result = Object::new();
-        set(&result, "id", JsValue::from_f64(detail.id as f64));
-        set(&result, "mass", JsValue::from_f64(detail.mass as f64));
+        let object = Object::new();
+        set(&object, "id", JsValue::from_f64(detail.id as f64));
+        set(&object, "energy", JsValue::from_f64(detail.energy as f64));
+        set(&object, "age", JsValue::from_f64(detail.age as f64));
+        set(&object, "hue", JsValue::from_f64(detail.hue as f64));
+        set(&object, "size", JsValue::from_f64(detail.size as f64));
         set(
-            &result,
-            "sensor",
-            Float32Array::from(detail.sensor.as_slice()).into(),
+            &object,
+            "metabolism",
+            JsValue::from_f64(detail.metabolism as f64),
         );
         set(
-            &result,
-            "thrustX",
-            JsValue::from_f64(detail.thrust[0] as f64),
+            &object,
+            "mutation",
+            JsValue::from_f64(detail.mutation as f64),
         );
-        set(
-            &result,
-            "thrustY",
-            JsValue::from_f64(detail.thrust[1] as f64),
-        );
-        set(
-            &result,
-            "absorbedPellets",
-            JsValue::from_f64(detail.absorbed_pellets as f64),
-        );
-        set(
-            &result,
-            "absorbedMotes",
-            JsValue::from_f64(detail.absorbed_motes as f64),
-        );
-        set(
-            &result,
-            "ejectedMass",
-            JsValue::from_f64(detail.ejected_mass as f64),
-        );
-        result.into()
-    }
-
-    pub fn snapshot(&self) -> JsValue {
-        let snapshot = self.inner.snapshot();
-        let result = Object::new();
-
-        set(&result, "tick", JsValue::from_f64(snapshot.tick as f64));
-        set(
-            &result,
-            "moteIds",
-            Uint32Array::from(snapshot.mote_ids.as_slice()).into(),
-        );
-        set(
-            &result,
-            "moteState",
-            Float32Array::from(snapshot.mote_state.as_slice()).into(),
-        );
-        set(
-            &result,
-            "moteFlags",
-            Uint8Array::from(snapshot.mote_flags.as_slice()).into(),
-        );
-        set(
-            &result,
-            "pelletState",
-            Float32Array::from(snapshot.pellet_state.as_slice()).into(),
-        );
-        set(
-            &result,
-            "ejectaState",
-            Float32Array::from(snapshot.ejecta_state.as_slice()).into(),
-        );
-        set(
-            &result,
-            "wellState",
-            Float32Array::from(snapshot.well_state.as_slice()).into(),
-        );
-
-        let stats = Object::new();
-        set(
-            &stats,
-            "generation",
-            JsValue::from_f64(snapshot.stats.generation as f64),
-        );
-        set(
-            &stats,
-            "tick",
-            JsValue::from_f64(snapshot.stats.tick as f64),
-        );
-        set(
-            &stats,
-            "alive",
-            JsValue::from_f64(snapshot.stats.alive as f64),
-        );
-        set(
-            &stats,
-            "pellets",
-            JsValue::from_f64(snapshot.stats.pellets as f64),
-        );
-        set(
-            &stats,
-            "ejecta",
-            JsValue::from_f64(snapshot.stats.ejecta as f64),
-        );
-        set(
-            &stats,
-            "bestMass",
-            JsValue::from_f64(snapshot.stats.best_mass as f64),
-        );
-        set(
-            &stats,
-            "totalMass",
-            JsValue::from_f64(snapshot.stats.total_mass as f64),
-        );
-        set(&result, "stats", stats.into());
-
-        result.into()
+        set(&object, "split", JsValue::from_f64(detail.split as f64));
+        set(&object, "thrust", JsValue::from_f64(detail.thrust as f64));
+        set(&object, "gate", JsValue::from_f64(detail.gate as f64));
+        set(&object, "x", JsValue::from_f64(detail.position.x as f64));
+        set(&object, "y", JsValue::from_f64(detail.position.y as f64));
+        set(&object, "vx", JsValue::from_f64(detail.velocity.x as f64));
+        set(&object, "vy", JsValue::from_f64(detail.velocity.y as f64));
+        object.into()
     }
 }
 
 fn set(object: &Object, key: &str, value: JsValue) {
-    Reflect::set(object, &JsValue::from_str(key), &value).expect("snapshot object is writable");
-}
-
-#[wasm_bindgen(js_name = newEngineWithChampion)]
-pub fn new_engine_with_champion(seed: u32, scenario: u32, champion: &[f32]) -> Engine {
-    Engine {
-        inner: osmos_evo::Engine::with_scenario_champion(
-            seed as u64,
-            osmos_evo::Scenario::from_id(scenario),
-            osmos_sim::SimConfig::default(),
-            champion.to_vec(),
-        ),
-    }
-}
-
-#[wasm_bindgen(js_name = genomeLength)]
-pub fn genome_length() -> usize {
-    osmos_evo::GENOME_LENGTH
+    let _ = js_sys::Reflect::set(object, &JsValue::from_str(key), &value);
 }

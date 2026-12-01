@@ -21,6 +21,7 @@
     "vite-plugin-solid": "^2.11.12"
   },
   "dependencies": {
+    "pixi.js": "^8.23.0",
     "solid-js": "^1.9.5"
   },
   "type": "module",

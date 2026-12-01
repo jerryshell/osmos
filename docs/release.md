@@ -2,14 +2,13 @@
 
 ## 当前状态
 
-- 生产版：<https://osmos-wine.vercel.app/>，`v2.0.1`。
+- 生产版：<https://osmos-wine.vercel.app/>，`v3.0.0`。
 - 预览版：每次部署生成独立 URL，默认受登录保护。
 - 站点托管：Vercel 项目 `osmos`，团队 `jerryshell`，计划 Hobby。不绑定自定义域名。
 - 旧托管：1Panel 站点类型 `static`，内容在 `/www/sites/osmos.jerryshell.eu.org/index/`，<https://osmos.jerryshell.eu.org/> 仍指向它。
-- 线上构建：wasm 107.69 KB，JavaScript 38.34 KB。
+- 线上构建：wasm 54.11 KB，JavaScript 561.24 KB（含 PixiJS）。
 - CI：已通过。
-- 浸泡：600 秒桌面 8× 通过，`v2.0.0` 记录。
-- 跨浏览器：Firefox 通过，WebKit 功能通过但帧率低于 60，`v2.0.0` 记录。
+- 浏览器验证：桌面和手机通过，真实 GPU 帧率未测量。
 
 ## 发布门禁
 

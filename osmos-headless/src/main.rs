@@ -1,109 +1,75 @@
-use osmos_core::brain::Genome;
-use osmos_evo::{EcologyTrainer, Engine, Scenario};
-use osmos_sim::SimConfig;
+use osmos_sim::{SimConfig, World};
 
 fn main() {
     let mut seed = 42_u64;
-    let mut generations = 1_u32;
-    let mut motes = 64_u32;
-    let mut pellets = 236_u32;
-    let mut episode = 2400_u64;
-    let mut pellet_reserve = SimConfig::default().pellet_reserve;
-    let mut scenario = 0_u32;
-    let mut ecology = false;
-    let mut export_champion: Option<String> = None;
+    let mut particles = 1200_usize;
+    let mut max_particles = 4096_usize;
+    let mut field_side = 192_usize;
+    let mut ticks = 3600_u64;
+    let mut report = 300_u64;
 
     let mut arguments = std::env::args().skip(1);
     while let Some(argument) = arguments.next() {
         match argument.as_str() {
             "--seed" => seed = parse(&mut arguments, "seed"),
-            "--generations" => generations = parse(&mut arguments, "generations"),
-            "--motes" => motes = parse(&mut arguments, "motes"),
-            "--pellets" => pellets = parse(&mut arguments, "pellets"),
-            "--episode" => episode = parse(&mut arguments, "episode"),
-            "--pellet-reserve" => pellet_reserve = parse(&mut arguments, "pellet reserve"),
-            "--scenario" => scenario = parse(&mut arguments, "scenario"),
-            "--ecology" => ecology = true,
-            "--export-champion" => {
-                export_champion = Some(next_value(&mut arguments, "champion path"))
-            }
+            "--particles" => particles = parse(&mut arguments, "particles"),
+            "--max-particles" => max_particles = parse(&mut arguments, "max particles"),
+            "--field" => field_side = parse(&mut arguments, "field side"),
+            "--ticks" => ticks = parse(&mut arguments, "ticks"),
+            "--report" => report = parse(&mut arguments, "report interval"),
             other => panic!("unknown argument: {other}"),
         }
     }
 
     let config = SimConfig {
         seed,
-        motes,
-        pellets,
-        episode_ticks: episode,
-        pellet_reserve,
+        particles,
+        max_particles: max_particles.max(particles),
+        field_side,
         ..SimConfig::default()
     };
-    if ecology {
-        let mut trainer = EcologyTrainer::with_config(config);
-        for _ in 0..generations {
-            let report = trainer.run_generation();
+
+    let mut world = World::new(config);
+    println!("tick,population,births,deaths,mean_energy,mean_age,field_energy,particle_energy");
+
+    let mut next_report = 0;
+    while world.tick() < ticks {
+        if world.tick() >= next_report {
+            let stats = world.stats();
             println!(
-                "{{\"generation\":{},\"best_mass\":{:.4},\"mean_mass\":{:.4},\"survivors\":{},\"predation\":{},\"pellet_intake\":{},\"flee_events\":{},\"hunt_events\":{},\"behavior_samples\":{}}}",
-                report.generation,
-                report.best_mass,
-                report.mean_mass,
-                report.survivors,
-                report.predation,
-                report.pellet_intake,
-                report.flee_events,
-                report.hunt_events,
-                report.behavior_samples
+                "{},{},{},{},{:.4},{:.1},{:.1},{:.1}",
+                stats.tick,
+                stats.population,
+                stats.births,
+                stats.deaths,
+                stats.mean_energy,
+                stats.mean_age,
+                stats.field_energy,
+                stats.particle_energy
             );
+            next_report += report.max(1);
         }
-        return;
+        world.step();
     }
 
-    let mut engine = Engine::with_scenario_config(seed, Scenario::from_id(scenario), config);
-
-    for _ in 0..generations {
-        let report = engine.run_generation();
-        println!(
-            "{{\"generation\":{},\"best_mass\":{:.4},\"median_mass\":{:.4},\"mean_mass\":{:.4},\"mean_speed\":{:.4},\"ejected_mass\":{:.4},\"alive\":{},\"pellet_intake\":{},\"best_score\":{:.4}}}",
-            report.generation,
-            report.best_mass,
-            report.median_mass,
-            report.mean_mass,
-            report.mean_speed,
-            report.ejected_mass,
-            report.alive,
-            report.pellet_intake,
-            report.best_score
-        );
-    }
-
-    if let Some(path) = export_champion {
-        write_champion(&path, seed, engine.generation(), engine.best_genome());
-    }
-}
-
-fn next_value(arguments: &mut impl Iterator<Item = String>, name: &str) -> String {
-    arguments
-        .next()
-        .unwrap_or_else(|| panic!("missing value for {name}"))
+    let stats = world.stats();
+    println!(
+        "# done ticks={} population={} births={} deaths={} field={:.1} particles={:.1} dissipated={:.1}",
+        stats.tick,
+        stats.population,
+        stats.births,
+        stats.deaths,
+        stats.field_energy,
+        stats.particle_energy,
+        world.dissipated()
+    );
 }
 
 fn parse<T: std::str::FromStr>(arguments: &mut impl Iterator<Item = String>, name: &str) -> T {
-    arguments
+    let value = arguments
         .next()
-        .unwrap_or_else(|| panic!("missing value for --{name}"))
+        .unwrap_or_else(|| panic!("missing value for {name}"));
+    value
         .parse()
-        .unwrap_or_else(|_| panic!("invalid value for --{name}"))
-}
-
-fn write_champion(path: &str, seed: u64, generation: u32, genome: &Genome) {
-    let mut text = format!("{{\"seed\":{seed},\"generation\":{generation},\"genome\":[");
-    for (index, value) in genome.as_slice().iter().enumerate() {
-        if index > 0 {
-            text.push(',');
-        }
-        text.push_str(&format!("{value:.8}"));
-    }
-    text.push_str("]}");
-    std::fs::write(path, text).unwrap_or_else(|error| panic!("write champion: {error}"));
+        .unwrap_or_else(|_| panic!("invalid value for {name}: {value}"))
 }

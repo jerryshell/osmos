@@ -1,25 +1,20 @@
 # Osmos
 
-Osmos 是一个零玩家质量模拟项目，使用 Rust、WebAssembly、Vite 和 Canvas 2D 构建。项目关注质量、动量、吞噬、环绕边界和遗传算法共同形成的多质体行为。
-
-当前版本为 `v2.0.1`。站点部署在 Vercel。
+Osmos 是一个零玩家神经生态模拟。上千个质体在能量场中游泳，每个质体由一个随机循环网络控制。没有训练信号，只有能量、分裂、变异和死亡。
 
 - 生产：<https://osmos-wine.vercel.app/>
-- 预览：每次部署生成独立 URL，受 Vercel 登录保护
+- 渲染：PixiJS（WebGL）。仿真：Rust 编译到 WebAssembly。界面：SolidJS。
 
 ## 当前实现
 
-- 64 个质体全部是学习者。
-- 浏览器启动时加载 `osmos-web/src/champion.json` 中的冠军基因组。8 个精确副本保留训练策略，其余副本变异后继续演化。
-- 质量较大者渐进吸收较小者，没有 2 倍门槛。质量相同时弹开。
-- 吸收比例按重叠面积计算，每 60 Hz tick 转移一次。
-- 地图边界环绕。移动、碰撞、吸收、场力和感知都使用最短环绕距离。
-- 颗粒储备为 `120` 质量。颗粒少于 `236` 个时从储备补充，储备耗尽后停止。
-- 控制网络为 `55-8-2`，基因组长度为 466。
-- 场景包括环境、感知、轨道和斥力。
-- 轨道和斥力场景使用中心场力。正强度吸引，负强度排斥。场力指数默认是 2。
-- 浏览器提供质体检查面板、场景切换、暂停、调速和重置。
-- 界面支持英语和简体中文。语言可由 URL、浏览器语言或本地设置决定。
+- 1400 个质体，1 个质体一个循环网络，`16-12-3`，约 370 个权重。
+- 每个质体有独立基因组：权重、色相、体型、代谢、变异率、分裂阈值、推力。
+- 能量场为 160 × 160 网格。光照产生能量，五点扩散，质体按比例摄取。
+- 摄取按比例而非按上限，场不会被子取空，种群和场能量自然平衡。
+- 能量超过分裂阈值且年龄足够时分裂。子代继承一半能量和一份变异基因组。
+- 能量耗尽或超过寿命时死亡，剩余能量回到场内。
+- 没有适应度函数，没有回合，没有优胜者。网络只通过繁殖和变异改变。
+- 地图边界环绕。移动、碰撞、场力和感知都使用最短环绕距离。
 
 ## 运行方式
 
@@ -58,8 +53,6 @@ npm run build:all
 
 `npm run check` 执行 TypeScript 类型检查和 Oxlint。`npm run build:all` 执行 `wasm-pack` 发布构建和 `wasm-opt`，然后由 Vite 生成 `dist/`。
 
-也可以分开执行 `npm run build:wasm` 和 `npm run build`。
-
 ## 部署
 
 站点部署在 Vercel，不绑定自定义域名。构建配置在 `vercel.json`，构建脚本是 `scripts/vercel-build.sh`。
@@ -70,41 +63,29 @@ npx vercel@latest deploy --prod --scope jerryshell
 
 细节见 `docs/release.md`。
 
+## 无头运行
+
+```bash
+cargo run --release -p osmos-headless -- --ticks 7200 --report 600
+```
+
+参数：`--seed`、`--particles`、`--max-particles`、`--field`、`--ticks`、`--report`。
+
+输出每行的列为 `tick,population,births,deaths,mean_energy,mean_age,field_energy,particle_energy`。
+
 ## 项目结构
 
-- `osmos-core`：ID、向量、质量、半径
-- `osmos-sim`：世界、质体、颗粒、碰撞、空间网格、快照
-- `osmos-evo`：控制网络、遗传算法、多质体训练、共享世界
-- `osmos-wasm`：扁平快照 ABI
-- `osmos-headless`：训练、基准、留出种子复评
-- `osmos-web`：SolidJS 与 Canvas 2D
-
-默认世界包含 64 个质体和 236 个颗粒，共 300 个实体。`Orbital` 和 `Repulsor` 场景包含 64 个质体、180 个颗粒和一口中心场力井。
-
-仿真以 60 Hz 固定步长推进，内部使用 2 个物理子步和 8 × 8 空间网格。
-
-## 训练
-
-全学习者训练。
-
-```bash
-cargo run --release -p osmos-headless -- --ecology --generations 60 --seed 42 --motes 64 --pellets 236 --episode 2400
-```
-
-全学习者路径每局让 64 个质体同场竞争。对局结束后按最终质量计算繁殖权重，死亡质体权重为 0。亲本通过质量概率选择，子代经过交叉和变异。
-
-导出浏览器冠军基因组。
-
-```bash
-cargo run --release -p osmos-headless -- --generations 60 --seed 42 --motes 64 --pellets 236 --episode 2400 --export-champion osmos-web/src/champion.json
-```
+- `osmos-core`：向量、环绕数学、随机数、基因组和循环网络
+- `osmos-sim`：能量场、质体、密度网格、世界推进、快照
+- `osmos-wasm`：WebAssembly ABI
+- `osmos-headless`：无头运行和指标输出
+- `osmos-web`：SolidJS 界面与 PixiJS 渲染
 
 ## 文档
 
-- `docs/architecture.md`：世界、质量、场力、感知、训练和浏览器结构
-- `docs/training.md`：全学习者训练、选择方式和当前结果
+- `docs/architecture.md`：世界、能量、网络、渲染和数据流
 - `docs/verification.md`：构建、浏览器、性能和语言验证
-- `docs/release.md`：发布门禁、浸泡、跨浏览器和生产切换
+- `docs/release.md`：发布门禁、部署和回滚
 - `CHANGELOG.md`：版本更新记录
 - `docs/i18n.md`：英语和简体中文国际化
 

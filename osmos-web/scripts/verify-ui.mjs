@@ -57,6 +57,9 @@ const browser = await browserType.launch({
     : {})
 });
 
+const readHud = () =>
+  [...document.querySelectorAll("#hud .stats dd")].map((node) => node.textContent ?? "");
+
 if (process.env.VERIFY_INTERACTIONS === "1") {
   const errors = [];
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
@@ -65,49 +68,65 @@ if (process.env.VERIFY_INTERACTIONS === "1") {
     if (message.type() === "error") errors.push(message.text());
   });
   await page.goto(`http://127.0.0.1:${port}/?seed=123`, { waitUntil: "networkidle" });
-  await page.waitForTimeout(300);
+  await page.waitForTimeout(600);
+
+  const before = await page.evaluate(readHud);
   await page.getByRole("button", { name: "Pause" }).click();
   const paused = await page.getByRole("button", { name: "Resume" }).getAttribute("aria-pressed");
+  await page.waitForTimeout(400);
+  const pausedTick = (await page.evaluate(readHud))[3];
+  await page.getByRole("button", { name: "Resume" }).click();
+
+  await page.getByRole("button", { name: "4×" }).click();
+  const speedPressed = await page.getByRole("button", { name: "4×" }).getAttribute("aria-pressed");
+
+  const seedBefore = new URL(page.url()).searchParams.get("seed");
   await page.getByRole("button", { name: "Reset" }).click();
-  const resetUrl = page.url();
-  await page.getByRole("button", { name: "Orbital" }).click();
-  const orbitalUrl = page.url();
-  const orbitalPressed = await page.getByRole("button", { name: "Orbital" }).getAttribute("aria-pressed");
-  await page.getByRole("button", { name: "Repulsor" }).click();
-  const repulsorUrl = page.url();
-  const repulsorPressed = await page.getByRole("button", { name: "Repulsor" }).getAttribute("aria-pressed");
+  await page.waitForTimeout(200);
+  const seedAfter = new URL(page.url()).searchParams.get("seed");
+
   await page.getByRole("button", { name: "Switch to Chinese" }).click();
   const zhLang = await page.evaluate(() => document.documentElement.lang);
-  const zhBest = await page.locator("#hud .eyebrow").textContent();
+  const zhPopulation = await page.locator("#hud .stats dt").first().textContent();
   const zhUrl = page.url();
   await page.getByRole("button", { name: "切换到英文" }).click();
   const enLang = await page.evaluate(() => document.documentElement.lang);
-  const enBest = await page.locator("#hud .eyebrow").textContent();
+  const enPopulation = await page.locator("#hud .stats dt").first().textContent();
   const enUrl = page.url();
+
+  const smallButtons = await page.evaluate(() =>
+    [...document.querySelectorAll("button")]
+      .map((button) => {
+        const rect = button.getBoundingClientRect();
+        return { text: button.textContent?.trim(), width: rect.width, height: rect.height };
+      })
+      .filter((button) => button.width < 44 || button.height < 44)
+  );
 
   const reducedErrors = [];
   const reduced = await browser.newPage({ viewport: { width: 390, height: 844 } });
   reduced.on("pageerror", (error) => reducedErrors.push(String(error)));
   await reduced.emulateMedia({ reducedMotion: "reduce" });
   await reduced.goto(`http://127.0.0.1:${port}/?seed=123`, { waitUntil: "networkidle" });
-  await reduced.waitForTimeout(300);
-  const reducedPaused = await reduced.getByRole("button", { name: "Resume" }).getAttribute("aria-pressed");
+  await reduced.waitForTimeout(400);
+  const reducedPaused = await reduced.getByRole("button", { name: "Pause" }).getAttribute("aria-pressed");
 
   console.log(
     JSON.stringify({
       case: "interactions",
+      before,
       paused,
-      resetUrl,
-      orbitalUrl,
-      orbitalPressed,
-      repulsorUrl,
-      repulsorPressed,
+      pausedTick,
+      speedPressed,
+      seedBefore,
+      seedAfter,
       zhLang,
-      zhBest,
+      zhPopulation,
       zhUrl,
       enLang,
-      enBest,
+      enPopulation,
       enUrl,
+      smallButtons,
       reducedPaused,
       errors,
       reducedErrors
@@ -123,22 +142,8 @@ if (process.env.VERIFY_INTERACTIONS === "1") {
 const cases = [
   { name: "desktop-1x", viewport: { width: 1280, height: 800 }, speed: 1 },
   { name: "desktop-4x", viewport: { width: 1280, height: 800 }, speed: 4 },
-  { name: "desktop-8x", viewport: { width: 1280, height: 800 }, speed: 8 },
   { name: "mobile-1x", viewport: { width: 390, height: 844 }, speed: 1 },
-  { name: "mobile-4x", viewport: { width: 390, height: 844 }, speed: 4 },
-  { name: "mobile-8x", viewport: { width: 390, height: 844 }, speed: 8 },
-  {
-    name: "mobile-orbital-4x",
-    viewport: { width: 390, height: 844 },
-    speed: 4,
-    scenario: "orbital"
-  },
-  {
-    name: "mobile-repulsor-4x",
-    viewport: { width: 390, height: 844 },
-    speed: 4,
-    scenario: "repulsor"
-  }
+  { name: "mobile-4x", viewport: { width: 390, height: 844 }, speed: 4 }
 ];
 
 const only = process.env.VERIFY_CASE;
@@ -161,16 +166,15 @@ for (const item of selectedCases) {
       for (const entry of list.getEntries()) window.__longTasks.push(entry.duration);
     }).observe({ entryTypes: ["longtask"] });
   });
-  const query = item.scenario ? `?seed=42&scenario=${item.scenario}` : "?seed=42";
-  await page.goto(`http://127.0.0.1:${port}/${query}`, { waitUntil: "networkidle" });
+  await page.goto(`http://127.0.0.1:${port}/?seed=42`, { waitUntil: "networkidle" });
   await page.getByRole("button", { name: `${item.speed}×` }).click();
   await page.waitForTimeout(300);
+
   const memoryStart = await page.evaluate(() => {
     const memory = performance.memory;
     return memory ? memory.usedJSHeapSize : null;
   });
   await page.evaluate(() => {
-    window.__osmosPerf?.reset();
     window.__longTasks = [];
   });
 
@@ -185,23 +189,9 @@ for (const item of selectedCases) {
 
   const result = await page.evaluate(
     async ({ durationMs }) => {
-      const read = () => {
-        const text = document.querySelector("#hud .meta")?.textContent ?? "";
-        const match = text.match(
-          /GEN\s+(\d+)\s+·\s+TICK\s+(\d+)\s+·\s+(\d+)\s+ALIVE\s+·\s+(\d+)\s+PELLETS/
-        );
-        return match
-          ? {
-              generation: Number(match[1]),
-              tick: Number(match[2]),
-              alive: Number(match[3]),
-              pellets: Number(match[4]),
-              best: Number(document.querySelector("#hud .best")?.textContent ?? 0)
-            }
-          : { generation: 0, tick: 0, alive: 0, pellets: 0, best: 0 };
-      };
-
-      const start = read();
+      const start = [...document.querySelectorAll("#hud .stats dd")].map(
+        (node) => node.textContent ?? ""
+      );
       const frames = [];
       let previous = performance.now();
       const started = previous;
@@ -221,7 +211,11 @@ for (const item of selectedCases) {
 
       const sorted = [...frames].sort((a, b) => a - b);
       const percentile = (value) => sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * value))] ?? 0;
-      const end = read();
+      const end = [...document.querySelectorAll("#hud .stats dd")].map(
+        (node) => node.textContent ?? ""
+      );
+      const perf = window.__perf?.() ?? null;
+      const longTasks = window.__longTasks?.length ?? 0;
 
       return {
         durationSeconds: durationMs / 1000,
@@ -230,16 +224,14 @@ for (const item of selectedCases) {
         frameP50: percentile(0.5),
         frameP95: percentile(0.95),
         start,
-        end
+        end,
+        perf,
+        longTasks
       };
     },
     { durationMs: seconds * 1000 }
   );
 
-  const perf = await page.evaluate(() => window.__osmosPerf?.summary() ?? null);
-  const champion = await page.evaluate(
-    () => document.querySelector("#app")?.getAttribute("data-champion") ?? null
-  );
   const memoryEnd = await page.evaluate(() => {
     const memory = performance.memory;
     return memory ? memory.usedJSHeapSize : null;
@@ -248,11 +240,9 @@ for (const item of selectedCases) {
     JSON.stringify({
       case: item.name,
       browser: browserName,
-      champion,
       memoryStart,
       memoryEnd,
       ...result,
-      perf,
       smallButtons,
       errors
     })

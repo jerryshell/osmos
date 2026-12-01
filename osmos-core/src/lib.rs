@@ -1,9 +1,7 @@
-pub mod brain;
-pub mod ids;
-pub mod mass;
+pub mod genome;
 pub mod math;
+pub mod rng;
 
-pub use brain::{ControlNetwork, Genome, GENOME_LENGTH, SENSOR_INPUTS};
-pub use ids::{LineageId, MoteId, PelletId};
-pub use mass::Mass;
+pub use genome::{Genome, HIDDEN, INPUTS, OUTPUTS, PARAMS};
 pub use math::{wrap_delta, wrap_position, Vec2};
+pub use rng::Rng;

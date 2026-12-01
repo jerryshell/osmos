@@ -5,4 +5,3 @@ edition = "2021"
 
 [dependencies]
 osmos-core = { path = "../osmos-core" }
-rand = "0.10"
