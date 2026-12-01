@@ -15,8 +15,8 @@
   },
   "devDependencies": {
     "@solidjs/vite-plugin": "^3.0.1",
+    "agent-browser": "^0.45.0",
     "oxlint": "^1.96.0",
-    "playwright": "^1.65.1",
     "typescript": "^7.0.2",
     "vite": "^8.4.0"
   },

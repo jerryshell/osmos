@@ -28,7 +28,7 @@ CHROME_PATH=/usr/bin/google-chrome VERIFY_INTERACTIONS=1 npm run verify:ui
 - 暂停、继续、1×、2×、4×、重置和语言切换可用。
 - 点击质体后检查面板显示能量、年龄、色相、代谢、变异率、分裂阈值、推力和摄取。
 - 手机下按钮不小于 44 px。
-- 无头 Chromium 使用软件渲染，帧率不能代表真实设备。真实 GPU 帧率未验证。
+- `agent-browser` 驱动系统 Chrome，无头模式使用软件渲染，帧率不能代表真实设备。真实 GPU 帧率未验证。
 
 ## 性能
 

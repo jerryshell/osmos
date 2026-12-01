@@ -36,12 +36,10 @@ CHROME_PATH=/usr/bin/google-chrome VERIFY_INTERACTIONS=1 npm run verify:ui
 CHROME_PATH=/usr/bin/google-chrome VERIFY_SECONDS=600 VERIFY_CASE=desktop-8x npm run verify:ui
 ```
 
-跨浏览器冒烟。
+浏览器验证使用 `agent-browser` 驱动系统 Chrome。`CHROME_PATH` 指向 Chrome 可执行文件。
 
 ```bash
-npx playwright install firefox webkit
-VERIFY_SECONDS=5 VERIFY_BROWSER=firefox VERIFY_CASE=mobile-1x npm run verify:ui
-VERIFY_SECONDS=5 VERIFY_BROWSER=webkit VERIFY_CASE=mobile-1x npm run verify:ui
+CHROME_PATH=/usr/bin/google-chrome VERIFY_SECONDS=5 VERIFY_CASE=mobile-1x npm run verify:ui
 ```
 
 ## 部署

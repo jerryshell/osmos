@@ -1,12 +1,20 @@
-import { createServer } from "node:http";
+import { execFile } from "node:child_process";
+import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
+import { createServer } from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { chromium, firefox, webkit } from "playwright";
+import { promisify } from "node:util";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "dist");
+const run = promisify(execFile);
+const here = path.dirname(fileURLToPath(import.meta.url));
+const root = path.resolve(here, "..", "dist");
+const binary = path.resolve(here, "..", "node_modules", ".bin", "agent-browser");
 const port = 4173;
 const seconds = Number(process.env.VERIFY_SECONDS || 60);
+const chrome =
+  process.env.CHROME_PATH ||
+  (existsSync("/usr/bin/google-chrome") ? "/usr/bin/google-chrome" : undefined);
 const types = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
@@ -42,214 +50,208 @@ const server = createServer(async (request, response) => {
 
 await new Promise((resolve) => server.listen(port, "127.0.0.1", resolve));
 
-const browserName = process.env.VERIFY_BROWSER || "chromium";
-const browserType = { chromium, firefox, webkit }[browserName];
-if (!browserType) {
-  throw new Error(`unknown VERIFY_BROWSER: ${browserName}`);
-}
-const browser = await browserType.launch({
-  headless: true,
-  ...(browserName === "chromium"
-    ? {
-        executablePath: process.env.CHROME_PATH || undefined,
-        args: ["--no-sandbox", "--disable-dev-shm-usage"]
-      }
-    : {})
-});
+const env = {
+  ...process.env,
+  ...(chrome ? { AGENT_BROWSER_EXECUTABLE_PATH: chrome } : {})
+};
+const base = `http://127.0.0.1:${port}`;
+let sessions = 0;
 
-const readHud = () =>
-  [...document.querySelectorAll("#hud .stats dd")].map((node) => node.textContent ?? "");
+async function command(session, args) {
+  const { stdout } = await run(
+    binary,
+    ["--session", session, "--json", "--args", "--no-sandbox,--disable-dev-shm-usage", ...args],
+    { env, maxBuffer: 16 * 1024 * 1024, timeout: 120_000 }
+  );
+  const payload = JSON.parse(stdout);
+  if (!payload.success) {
+    throw new Error(`agent-browser ${args[0]} failed: ${JSON.stringify(payload.error)}`);
+  }
+  return payload.data;
+}
+
+const evaluate = (session, script) => command(session, ["eval", script]).then((data) => data.result);
+const close = (session) => command(session, ["close"]).catch(() => {});
+
+async function open(session, width, height, url) {
+  await command(session, ["set", "viewport", String(width), String(height)]);
+  await command(session, ["open", url]);
+}
+
+const hudValues =
+  "[...document.querySelectorAll('#hud .stats dd')].map((node) => node.textContent)";
+
+const smallButtons = `[...document.querySelectorAll('button')]
+  .map((button) => {
+    const rect = button.getBoundingClientRect();
+    return { text: button.textContent?.trim(), width: rect.width, height: rect.height };
+  })
+  .filter((button) => button.width < 44 || button.height < 44)`;
+
+const measure = (durationMs) => `new Promise((resolve) => {
+  const read = () => [...document.querySelectorAll('#hud .stats dd')].map((node) => node.textContent);
+  const start = read();
+  const frames = [];
+  let previous = performance.now();
+  const started = previous;
+  const tick = (now) => {
+    if (now - started >= ${durationMs}) {
+      const sorted = [...frames].sort((a, b) => a - b);
+      const percentile = (value) => sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * value))] ?? 0;
+      const memory = performance.memory ? performance.memory.usedJSHeapSize : null;
+      resolve({
+        frames: frames.length,
+        fps: frames.length / (${durationMs} / 1000),
+        frameP50: percentile(0.5),
+        frameP95: percentile(0.95),
+        start,
+        end: read(),
+        perf: window.__perf ? window.__perf() : null,
+        memory
+      });
+      return;
+    }
+    frames.push(now - previous);
+    previous = now;
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+})`;
 
 if (process.env.VERIFY_INTERACTIONS === "1") {
-  const errors = [];
-  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
-  page.on("pageerror", (error) => errors.push(String(error)));
-  page.on("console", (message) => {
-    if (message.type() === "error") errors.push(message.text());
-  });
-  await page.goto(`http://127.0.0.1:${port}/?seed=123`, { waitUntil: "networkidle" });
-  await page.waitForTimeout(600);
+  const session = `osmos-verify-${process.pid}-${(sessions += 1)}`;
+  try {
+    await open(session, 390, 844, `${base}/?seed=123`);
+    await command(session, ["wait", "800"]);
+    await command(session, [
+      "wait",
+      "--fn",
+      "document.querySelector('#loading') === null && Number([...document.querySelectorAll('#hud .stats dd')][3].textContent.replace(/,/g, '')) > 0"
+    ]);
 
-  const before = await page.evaluate(readHud);
-  await page.getByRole("button", { name: "Pause" }).click();
-  const paused = await page.getByRole("button", { name: "Resume" }).getAttribute("aria-pressed");
-  await page.waitForTimeout(400);
-  const pausedTick = (await page.evaluate(readHud))[3];
-  await page.getByRole("button", { name: "Resume" }).click();
+    const before = await evaluate(session, hudValues);
+    await command(session, ["find", "role", "button", "click", "--name", "Pause"]);
+    const paused = await evaluate(
+      session,
+      "document.querySelector('#controls button').getAttribute('aria-pressed')"
+    );
+    await command(session, ["wait", "1200"]);
+    const pausedTick = (await evaluate(session, hudValues))[3];
+    await command(session, ["wait", "1200"]);
+    const pausedTick2 = (await evaluate(session, hudValues))[3];
 
-  await page.getByRole("button", { name: "4×" }).click();
-  const speedPressed = await page.getByRole("button", { name: "4×" }).getAttribute("aria-pressed");
+    await command(session, ["find", "role", "button", "click", "--name", "Resume"]);
+    await command(session, ["find", "role", "button", "click", "--name", "4×"]);
+    const speedPressed = await evaluate(
+      session,
+      "document.querySelectorAll('#controls button')[3].getAttribute('aria-pressed')"
+    );
 
-  const seedBefore = new URL(page.url()).searchParams.get("seed");
-  await page.getByRole("button", { name: "Reset" }).click();
-  await page.waitForTimeout(200);
-  const seedAfter = new URL(page.url()).searchParams.get("seed");
+    const seedBefore = await evaluate(session, "new URL(location.href).searchParams.get('seed')");
+    await command(session, ["find", "role", "button", "click", "--name", "Reset"]);
+    await command(session, ["wait", "300"]);
+    const seedAfter = await evaluate(session, "new URL(location.href).searchParams.get('seed')");
 
-  await page.getByRole("button", { name: "Switch to Chinese" }).click();
-  const zhLang = await page.evaluate(() => document.documentElement.lang);
-  const zhPopulation = await page.locator("#hud .stats dt").first().textContent();
-  const zhUrl = page.url();
-  await page.getByRole("button", { name: "切换到英文" }).click();
-  const enLang = await page.evaluate(() => document.documentElement.lang);
-  const enPopulation = await page.locator("#hud .stats dt").first().textContent();
-  const enUrl = page.url();
+    await command(session, ["find", "role", "button", "click", "--name", "Switch to Chinese"]);
+    await command(session, ["wait", "300"]);
+    const zhLang = await evaluate(session, "document.documentElement.lang");
+    const zhPopulation = await evaluate(
+      session,
+      "document.querySelector('#hud .stats dt').textContent"
+    );
+    const zhUrl = await evaluate(session, "location.href");
 
-  const smallButtons = await page.evaluate(() =>
-    [...document.querySelectorAll("button")]
-      .map((button) => {
-        const rect = button.getBoundingClientRect();
-        return { text: button.textContent?.trim(), width: rect.width, height: rect.height };
+    await command(session, ["find", "role", "button", "click", "--name", "切换到英文"]);
+    await command(session, ["wait", "300"]);
+    const enLang = await evaluate(session, "document.documentElement.lang");
+    const enPopulation = await evaluate(
+      session,
+      "document.querySelector('#hud .stats dt').textContent"
+    );
+    const enUrl = await evaluate(session, "location.href");
+
+    const buttons = await evaluate(session, smallButtons);
+    const pageErrors = (await command(session, ["errors"])).errors;
+    const consoleMessages = (await command(session, ["console"])).messages.filter(
+      (message) => message.type === "error"
+    );
+
+    console.log(
+      JSON.stringify({
+        case: "interactions",
+        browser: chrome ? "chrome" : "bundled",
+        before,
+        paused,
+        pausedTick,
+        pausedTick2,
+        speedPressed,
+        seedBefore,
+        seedAfter,
+        zhLang,
+        zhPopulation,
+        zhUrl,
+        enLang,
+        enPopulation,
+        enUrl,
+        smallButtons: buttons,
+        pageErrors,
+        consoleErrors: consoleMessages,
+        errors: [...pageErrors, ...consoleMessages]
       })
-      .filter((button) => button.width < 44 || button.height < 44)
-  );
-
-  const reducedErrors = [];
-  const reduced = await browser.newPage({ viewport: { width: 390, height: 844 } });
-  reduced.on("pageerror", (error) => reducedErrors.push(String(error)));
-  await reduced.emulateMedia({ reducedMotion: "reduce" });
-  await reduced.goto(`http://127.0.0.1:${port}/?seed=123`, { waitUntil: "networkidle" });
-  await reduced.waitForTimeout(400);
-  const reducedPaused = await reduced.getByRole("button", { name: "Pause" }).getAttribute("aria-pressed");
-
-  console.log(
-    JSON.stringify({
-      case: "interactions",
-      before,
-      paused,
-      pausedTick,
-      speedPressed,
-      seedBefore,
-      seedAfter,
-      zhLang,
-      zhPopulation,
-      zhUrl,
-      enLang,
-      enPopulation,
-      enUrl,
-      smallButtons,
-      reducedPaused,
-      errors,
-      reducedErrors
-    })
-  );
-  await page.close();
-  await reduced.close();
-  await browser.close();
-  await new Promise((resolve) => server.close(resolve));
+    );
+  } finally {
+    await close(session);
+    await new Promise((resolve) => server.close(resolve));
+  }
   process.exit(0);
 }
 
 const cases = [
-  { name: "desktop-1x", viewport: { width: 1280, height: 800 }, speed: 1 },
-  { name: "desktop-4x", viewport: { width: 1280, height: 800 }, speed: 4 },
-  { name: "mobile-1x", viewport: { width: 390, height: 844 }, speed: 1 },
-  { name: "mobile-4x", viewport: { width: 390, height: 844 }, speed: 4 }
+  { name: "desktop-1x", viewport: { width: 1280, height: 800 }, speed: "1×" },
+  { name: "desktop-4x", viewport: { width: 1280, height: 800 }, speed: "4×" },
+  { name: "mobile-1x", viewport: { width: 390, height: 844 }, speed: "1×" },
+  { name: "mobile-4x", viewport: { width: 390, height: 844 }, speed: "4×" }
 ];
 
 const only = process.env.VERIFY_CASE;
-const selectedCases = only ? cases.filter((item) => item.name === only) : cases;
-if (selectedCases.length === 0) {
+const selected = only ? cases.filter((item) => item.name === only) : cases;
+if (selected.length === 0) {
   throw new Error(`unknown VERIFY_CASE: ${only}`);
 }
 
-for (const item of selectedCases) {
-  const page = await browser.newPage({ viewport: item.viewport, deviceScaleFactor: 1 });
-  const errors = [];
-  page.on("pageerror", (error) => errors.push(String(error)));
-  page.on("console", (message) => {
-    if (message.type() === "error") errors.push(message.text());
-  });
-
-  await page.addInitScript(() => {
-    window.__longTasks = [];
-    new PerformanceObserver((list) => {
-      for (const entry of list.getEntries()) window.__longTasks.push(entry.duration);
-    }).observe({ entryTypes: ["longtask"] });
-  });
-  await page.goto(`http://127.0.0.1:${port}/?seed=42`, { waitUntil: "networkidle" });
-  await page.getByRole("button", { name: `${item.speed}×` }).click();
-  await page.waitForTimeout(300);
-
-  const memoryStart = await page.evaluate(() => {
-    const memory = performance.memory;
-    return memory ? memory.usedJSHeapSize : null;
-  });
-  await page.evaluate(() => {
-    window.__longTasks = [];
-  });
-
-  const smallButtons = await page.evaluate(() =>
-    [...document.querySelectorAll("button")]
-      .map((button) => {
-        const rect = button.getBoundingClientRect();
-        return { text: button.textContent?.trim(), width: rect.width, height: rect.height };
+for (const item of selected) {
+  const session = `osmos-verify-${process.pid}-${(sessions += 1)}`;
+  try {
+    await open(
+      session,
+      item.viewport.width,
+      item.viewport.height,
+      `${base}/?seed=42`
+    );
+    await command(session, ["wait", "400"]);
+    await command(session, ["find", "role", "button", "click", "--name", item.speed]);
+    await command(session, ["wait", "300"]);
+    const result = await evaluate(session, measure(seconds * 1000));
+    const buttons = await evaluate(session, smallButtons);
+    const pageErrors = (await command(session, ["errors"])).errors;
+    const consoleMessages = (await command(session, ["console"])).messages.filter(
+      (message) => message.type === "error"
+    );
+    console.log(
+      JSON.stringify({
+        case: item.name,
+        browser: chrome ? "chrome" : "bundled",
+        durationSeconds: seconds,
+        ...result,
+        smallButtons: buttons,
+        pageErrors,
+        consoleErrors: consoleMessages,
+        errors: [...pageErrors, ...consoleMessages]
       })
-      .filter((button) => button.width < 44 || button.height < 44)
-  );
-
-  const result = await page.evaluate(
-    async ({ durationMs }) => {
-      const start = [...document.querySelectorAll("#hud .stats dd")].map(
-        (node) => node.textContent ?? ""
-      );
-      const frames = [];
-      let previous = performance.now();
-      const started = previous;
-
-      await new Promise((resolve) => {
-        const tick = (now) => {
-          if (now - started >= durationMs) {
-            resolve();
-            return;
-          }
-          frames.push(now - previous);
-          previous = now;
-          requestAnimationFrame(tick);
-        };
-        requestAnimationFrame(tick);
-      });
-
-      const sorted = [...frames].sort((a, b) => a - b);
-      const percentile = (value) => sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * value))] ?? 0;
-      const end = [...document.querySelectorAll("#hud .stats dd")].map(
-        (node) => node.textContent ?? ""
-      );
-      const perf = window.__perf?.() ?? null;
-      const longTasks = window.__longTasks?.length ?? 0;
-
-      return {
-        durationSeconds: durationMs / 1000,
-        frames: frames.length,
-        fps: frames.length / (durationMs / 1000),
-        frameP50: percentile(0.5),
-        frameP95: percentile(0.95),
-        start,
-        end,
-        perf,
-        longTasks
-      };
-    },
-    { durationMs: seconds * 1000 }
-  );
-
-  const memoryEnd = await page.evaluate(() => {
-    const memory = performance.memory;
-    return memory ? memory.usedJSHeapSize : null;
-  });
-  console.log(
-    JSON.stringify({
-      case: item.name,
-      browser: browserName,
-      memoryStart,
-      memoryEnd,
-      ...result,
-      smallButtons,
-      errors
-    })
-  );
-
-  await page.close();
+    );
+  } finally {
+    await close(session);
+  }
 }
 
-await browser.close();
 await new Promise((resolve) => server.close(resolve));

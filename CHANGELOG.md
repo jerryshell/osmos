@@ -1,5 +1,10 @@
 # 更新记录
 
+## 未发布
+
+- 浏览器验证从 Playwright 换成 `agent-browser`，使用系统 Chrome。
+- 删除 `playwright` 依赖和 CI 的浏览器下载步骤。
+
 ## v3.0.1
 
 - 升级 Solid 到 2.0.4，渲染入口换成 `@solidjs/web`，构建插件换成 `@solidjs/vite-plugin` 3.0.1。
