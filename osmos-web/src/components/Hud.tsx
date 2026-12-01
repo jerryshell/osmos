@@ -29,6 +29,7 @@ export const Hud = (props: Props) => (
       <Stat label={props.t("tick")} value={props.format(props.stats().tick)} />
       <Stat label={props.t("meanEnergy")} value={props.format(props.stats().meanEnergy, 2)} />
       <Stat label={props.t("bonds")} value={props.format(props.stats().bonds)} />
+      <Stat label={props.t("kills")} value={props.format(props.stats().kills)} />
       <Stat label={props.t("seed")} value={props.format(props.seed())} />
     </dl>
   </header>

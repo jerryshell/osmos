@@ -11,6 +11,9 @@ export type Snapshot = {
   bondCount: number;
   bondA: Uint32Array;
   bondB: Uint32Array;
+  flash: Uint8Array;
+  feedCount: number;
+  feeds: Float32Array;
 };
 
 /** 256 级能量场调色板，从近黑到冷白。 */
@@ -39,6 +42,8 @@ export class EcologyView {
   private fieldImage: ImageData;
   private particleLayer: Container;
   private bondLayer: Graphics;
+  private flashLayer: Graphics;
+  private feedLayer: Graphics;
   private sprites: Sprite[] = [];
   private glowTexture: Texture;
   private ring: Graphics;
@@ -72,10 +77,19 @@ export class EcologyView {
     this.particleLayer = new Container();
     this.particleLayer.blendMode = "add";
     this.bondLayer = new Graphics();
+    this.flashLayer = new Graphics();
+    this.feedLayer = new Graphics();
     this.ring = new Graphics();
     this.ring.visible = false;
 
-    app.stage.addChild(this.fieldSprite, this.particleLayer, this.bondLayer, this.ring);
+    app.stage.addChild(
+      this.fieldSprite,
+      this.particleLayer,
+      this.bondLayer,
+      this.feedLayer,
+      this.flashLayer,
+      this.ring,
+    );
     this.layout();
   }
 
@@ -102,14 +116,14 @@ export class EcologyView {
     this.layout();
     this.updateField(field);
     this.updateBonds(snapshot);
+    this.updateFlashes(snapshot);
+    this.updateFeeds(snapshot);
     this.updateParticles(snapshot);
   }
 
   private layout(): void {
     const screen = this.app.renderer.screen;
-    // 竖屏手机用高度铺满，横向裁切；桌面保持完整方形。
-    const portrait = screen.height > screen.width * 1.1;
-    const size = portrait ? screen.height : Math.min(screen.width, screen.height) * 0.96;
+    const size = Math.min(screen.width, screen.height) * 0.98;
     this.scale = size;
     this.offsetX = (screen.width - size) / 2;
     this.offsetY = (screen.height - size) / 2;
@@ -147,6 +161,39 @@ export class EcologyView {
       this.bondLayer.lineTo(ax + dx, ay + dy);
     }
     this.bondLayer.stroke({ width: 1.3, color: 0x9bfbe0, alpha: 0.3 });
+  }
+
+  private updateFlashes(snapshot: Snapshot): void {
+    const { count, xs, ys, size, flash } = snapshot;
+    this.flashLayer.clear();
+    for (let index = 0; index < count; index += 1) {
+      const value = flash[index];
+      if (value === 0) continue;
+      const x = this.offsetX + xs[index] * this.scale;
+      const y = this.offsetY + ys[index] * this.scale;
+      const radius = Math.max(4, size[index] * this.scale * 2.6);
+      this.flashLayer.circle(x, y, radius);
+      this.flashLayer.stroke({
+        width: 1.2,
+        color: 0xfff3b0,
+        alpha: Math.min(0.6, value / 20),
+      });
+    }
+  }
+
+  private updateFeeds(snapshot: Snapshot): void {
+    const { feedCount, feeds } = snapshot;
+    this.feedLayer.clear();
+    for (let index = 0; index < feedCount; index += 5) {
+      const ax = this.offsetX + feeds[index] * this.scale;
+      const ay = this.offsetY + feeds[index + 1] * this.scale;
+      const dx = wrap(feeds[index + 2] - feeds[index]) * this.scale;
+      const dy = wrap(feeds[index + 3] - feeds[index + 1]) * this.scale;
+      const life = feeds[index + 4];
+      this.feedLayer.moveTo(ax, ay);
+      this.feedLayer.lineTo(ax + dx, ay + dy);
+      this.feedLayer.stroke({ width: 1.6, color: 0xffd479, alpha: 0.65 * life });
+    }
   }
 
   private updateParticles(snapshot: Snapshot): void {

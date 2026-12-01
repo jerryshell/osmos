@@ -1,7 +1,7 @@
 use crate::rng::Rng;
 
 /// 感知输入数量。
-pub const INPUTS: usize = 18;
+pub const INPUTS: usize = 22;
 /// 循环层单元数量。
 pub const HIDDEN: usize = 12;
 /// 动作输出数量。
@@ -27,6 +27,10 @@ pub struct Genome {
     pub split: f32,
     /// 推力倍率。
     pub thrust: f32,
+    /// 转向对猎物方位的响应，正数表示追击。
+    pub steer_prey: f32,
+    /// 转向对威胁方位的响应，负数表示逃离。
+    pub steer_threat: f32,
 }
 
 impl Genome {
@@ -63,6 +67,8 @@ impl Genome {
             mutation: rng.range(0.03, 0.12),
             split: rng.range(1.2, 2.6),
             thrust: rng.range(0.6, 1.5),
+            steer_prey: rng.range(-1.6, 1.6),
+            steer_threat: rng.range(-1.6, 1.6),
         }
     }
 
@@ -93,6 +99,8 @@ impl Genome {
         self.mutation = clamp(self.mutation + rng.gauss() * 0.004, 0.01, 0.22);
         self.split = clamp(self.split + rng.gauss() * 0.03, 0.9, 3.2);
         self.thrust = clamp(self.thrust + rng.gauss() * 0.03, 0.4, 1.9);
+        self.steer_prey = clamp(self.steer_prey + rng.gauss() * 0.05, -2.0, 2.0);
+        self.steer_threat = clamp(self.steer_threat + rng.gauss() * 0.05, -2.0, 2.0);
     }
 
     /// 计算一次前向传播，并更新循环状态。
@@ -146,7 +154,7 @@ mod tests {
 
     #[test]
     fn layout_is_contiguous() {
-        assert_eq!(PARAMS, 18 * 12 + 12 * 12 + 12 + 6 * 12 + 6);
+        assert_eq!(PARAMS, 22 * 12 + 12 * 12 + 12 + 6 * 12 + 6);
     }
 
     #[test]

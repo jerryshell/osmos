@@ -14,6 +14,7 @@ export type Stats = {
   meanAge: number;
   maxAge: number;
   bonds: number;
+  kills: number;
 };
 
 export type Detail = {
@@ -65,6 +66,9 @@ type Buffers = {
   bondCount: number;
   bondA: Uint32Array;
   bondB: Uint32Array;
+  flash: Uint8Array;
+  feedCount: number;
+  feeds: Float32Array;
 };
 
 const STATS_EVERY = 8;
@@ -84,6 +88,7 @@ const emptyStats = (): Stats => ({
   meanAge: 0,
   maxAge: 0,
   bonds: 0,
+  kills: 0,
 });
 
 const readWarmup = (): number => {
@@ -114,6 +119,9 @@ const createBuffers = (sim: osmos.Engine): Buffers => {
     bondCount: 0,
     bondA: new Uint32Array(capacity * MAX_BONDS),
     bondB: new Uint32Array(capacity * MAX_BONDS),
+    flash: new Uint8Array(capacity),
+    feedCount: 0,
+    feeds: new Float32Array(96 * 5),
   };
 };
 
@@ -128,6 +136,9 @@ const snapshotOf = (buffers: Buffers): Snapshot => ({
   bondCount: buffers.bondCount,
   bondA: buffers.bondA,
   bondB: buffers.bondB,
+  flash: buffers.flash,
+  feedCount: buffers.feedCount,
+  feeds: buffers.feeds,
 });
 
 const copyFrame = (sim: osmos.Engine, buffers: Buffers): void => {
@@ -142,6 +153,8 @@ const copyFrame = (sim: osmos.Engine, buffers: Buffers): void => {
   );
   sim.copy_field(buffers.field);
   buffers.bondCount = sim.copy_bonds(buffers.bondA, buffers.bondB);
+  sim.copy_flash(buffers.flash);
+  buffers.feedCount = sim.copy_feeds(buffers.feeds);
 };
 
 const createPicker =

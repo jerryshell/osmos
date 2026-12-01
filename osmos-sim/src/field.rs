@@ -98,6 +98,47 @@ impl Field {
         std::mem::swap(&mut self.cells, &mut self.scratch);
     }
 
+    /// 全场按系数衰减。
+    pub fn decay(&mut self, factor: f32) {
+        if factor >= 1.0 {
+            return;
+        }
+        for cell in &mut self.cells {
+            *cell *= factor;
+        }
+    }
+
+    /// 在圆形范围内叠加能量，只遍历覆盖到的单元。
+    pub fn add_disc(&mut self, center: Vec2, radius: f32, amount: f32) {
+        if radius <= 0.0 || amount <= 0.0 {
+            return;
+        }
+        let side = self.side;
+        let radius_squared = radius * radius;
+        let cells = (radius * side as f32).ceil() as isize;
+        let base_x = (center.x * side as f32).floor() as isize;
+        let base_y = (center.y * side as f32).floor() as isize;
+        for dy in -cells..=cells {
+            for dx in -cells..=cells {
+                let x = (base_x + dx).rem_euclid(side as isize) as usize;
+                let y = (base_y + dy).rem_euclid(side as isize) as usize;
+                let cell_center = Vec2::new(
+                    (x as f32 + 0.5) / side as f32,
+                    (y as f32 + 0.5) / side as f32,
+                );
+                let delta = osmos_core::wrap_delta(Vec2::new(
+                    cell_center.x - center.x,
+                    cell_center.y - center.y,
+                ));
+                let distance_squared = delta.length_squared();
+                if distance_squared <= radius_squared {
+                    let falloff = 1.0 - distance_squared / radius_squared;
+                    self.cells[y * side + x] += amount * falloff;
+                }
+            }
+        }
+    }
+
     /// 叠加一个圆形能量团，用于初始化。
     pub fn add_blob(&mut self, center: Vec2, radius: f32, amplitude: f32) {
         let side = self.side;

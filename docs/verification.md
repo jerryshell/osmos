@@ -26,23 +26,23 @@ CHROME_PATH=/usr/bin/google-chrome VERIFY_INTERACTIONS=1 npm run verify:ui
 
 - 桌面 1280 × 800 和手机 390 × 844 加载无页面错误。
 - 暂停、继续、1×、2×、4×、重置和语言切换可用。
-- 点击质体后检查面板显示能量、年龄、色相、代谢、变异率、分裂阈值、推力和摄取。
+- 点击质体后检查面板显示能量、年龄、色相、代谢、变异率、分裂阈值、推力、摄取和结合数。
 - 手机下按钮不小于 44 px。
 - `agent-browser` 驱动系统 Chrome，无头模式使用软件渲染，帧率不能代表真实设备。真实 GPU 帧率未验证。
 
 ## 性能
 
-- 仿真步进在无头 Chrome 中为 2.64 ms 每步（1400 个质体）。
+- 仿真步进在无头 Chrome 中为 3.8 ms 每步（约 900 个质体）。
 - 一帧最多推进 4 步，因此 4× 速度大约需要 10 ms 仿真时间。
 - 渲染开销由 PixiJS 和 WebGL 决定，未在真实 GPU 上测量。
 
 ## 体积
 
-- wasm 64.02 KB，gzip 25.78 KB。
-- 入口 JavaScript 64.31 KB，gzip 24.93 KB。Solid 2 运行时比 1.x 大。
-- 全部 JavaScript 589.02 KB，gzip 180.22 KB。PixiJS 和 Solid 2 占大部分。
+- wasm 74.72 KB，gzip 29.52 KB。
+- 入口 JavaScript 65.72 KB，gzip 25.27 KB。
+- 全部 JavaScript 590.43 KB，gzip 180.57 KB。PixiJS 和 Solid 2 占大部分。
 - CSS 4.49 KB，gzip 1.52 KB。
-- `dist/` 共 704 KB。
+- `dist/` 共 720 KB。
 
 ## 语言
 

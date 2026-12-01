@@ -2,9 +2,9 @@ use osmos_sim::{SimConfig, World};
 
 fn main() {
     let mut seed = 42_u64;
-    let mut particles = 1200_usize;
+    let mut particles = SimConfig::default().particles;
     let mut max_particles = 4096_usize;
-    let mut field_side = 192_usize;
+    let mut field_side = SimConfig::default().field_side;
     let mut ticks = 3600_u64;
     let mut report = 300_u64;
 
@@ -31,7 +31,7 @@ fn main() {
 
     let mut world = World::new(config);
     println!(
-        "tick,population,births,deaths,bonds,mean_energy,mean_age,field_energy,particle_energy"
+        "tick,population,births,deaths,bonds,kills,bites,mean_turn,chase,flee,mean_energy,mean_age,field_energy,particle_energy"
     );
 
     let mut next_report = 0;
@@ -39,12 +39,17 @@ fn main() {
         if world.tick() >= next_report {
             let stats = world.stats();
             println!(
-                "{},{},{},{},{},{:.4},{:.1},{:.1},{:.1}",
+                "{},{},{},{},{},{},{},{:.4},{:.3},{:.3},{:.4},{:.1},{:.1},{:.1}",
                 stats.tick,
                 stats.population,
                 stats.births,
                 stats.deaths,
                 stats.bonds,
+                stats.kills,
+                stats.bites,
+                stats.mean_turn,
+                stats.chase_rate,
+                stats.flee_rate,
                 stats.mean_energy,
                 stats.mean_age,
                 stats.field_energy,

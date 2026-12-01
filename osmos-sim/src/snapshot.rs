@@ -11,6 +11,11 @@ pub struct Stats {
     pub mean_age: f32,
     pub max_age: u32,
     pub bonds: usize,
+    pub kills: u64,
+    pub bites: u64,
+    pub mean_turn: f32,
+    pub chase_rate: f32,
+    pub flee_rate: f32,
     pub dissipated: f64,
 }
 
@@ -29,8 +34,11 @@ pub struct Snapshot {
     pub size: Vec<f32>,
     pub hue: Vec<f32>,
     pub age: Vec<f32>,
+    pub flash: Vec<u8>,
     pub bond_a: Vec<u32>,
     pub bond_b: Vec<u32>,
+    /// 吸取事件：x1, y1, x2, y2, 剩余寿命。
+    pub feeds: Vec<f32>,
     pub stats: Stats,
 }
 
@@ -55,8 +63,10 @@ impl Snapshot {
         self.size.clear();
         self.hue.clear();
         self.age.clear();
+        self.flash.clear();
         self.bond_a.clear();
         self.bond_b.clear();
+        self.feeds.clear();
     }
 
     pub fn population(&self) -> usize {

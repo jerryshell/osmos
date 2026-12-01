@@ -19,7 +19,22 @@ pub struct Particle {
     /// 已结合的邻居下标。
     pub bonds: [u32; MAX_BONDS],
     pub bond_count: u8,
+    /// 当前朝向，弧度。
+    pub heading: f32,
+    /// 视觉半径的基础值，来自基因组。
+    pub size: f32,
+    /// 攻击意图，来自网络输出，接触时生效。
+    pub aggression: f32,
+    /// 被吸取后的高亮计时。
+    pub flash: u8,
     /// 动作冷却，避免每步重复结合或攻击。
     pub cooldown: u8,
     pub alive: bool,
+}
+
+impl Particle {
+    /// 半径随能量增长，捕食者在画面上明显更大。
+    pub fn radius(&self) -> f32 {
+        self.size * (0.7 + 0.45 * self.energy.max(0.0).sqrt())
+    }
 }

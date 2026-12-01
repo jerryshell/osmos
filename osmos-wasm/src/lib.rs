@@ -74,6 +74,26 @@ impl Engine {
         count
     }
 
+    /// 把高亮计时写入调用方提供的数组，返回数量。必须在 `copy_particles` 之后调用。
+    pub fn copy_flash(&mut self, out: &mut [u8]) -> usize {
+        if self.snapshot.tick != self.world.tick() {
+            self.world.snapshot_into(&mut self.snapshot);
+        }
+        let count = self.snapshot.flash.len().min(out.len());
+        out[..count].copy_from_slice(&self.snapshot.flash[..count]);
+        count
+    }
+
+    /// 把吸取事件写入调用方提供的数组，返回浮点数个数。
+    pub fn copy_feeds(&mut self, out: &mut [f32]) -> usize {
+        if self.snapshot.tick != self.world.tick() {
+            self.world.snapshot_into(&mut self.snapshot);
+        }
+        let count = self.snapshot.feeds.len().min(out.len());
+        out[..count].copy_from_slice(&self.snapshot.feeds[..count]);
+        count
+    }
+
     /// 把结合关系写入调用方提供的数组，返回数量。必须在 `copy_particles` 之后调用。
     pub fn copy_bonds(&mut self, a: &mut [u32], b: &mut [u32]) -> usize {
         if self.snapshot.tick != self.world.tick() {
@@ -129,6 +149,12 @@ impl Engine {
         set(&object, "meanAge", JsValue::from_f64(stats.mean_age as f64));
         set(&object, "maxAge", JsValue::from_f64(stats.max_age as f64));
         set(&object, "bonds", JsValue::from_f64(stats.bonds as f64));
+        set(&object, "kills", JsValue::from_f64(stats.kills as f64));
+        set(
+            &object,
+            "meanTurn",
+            JsValue::from_f64(stats.mean_turn as f64),
+        );
         object.into()
     }
 
